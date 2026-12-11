@@ -172,3 +172,40 @@ python -c "import asyncio; asyncio.set_event_loop_policy(asyncio.WindowsSelector
 The HNSW index serves cosine ranking, while patient, document, and date filters are applied in SQL. pgvector versions before 0.8 scan and filter after the graph walk, so recall under very selective filters can fall below exact search. Stage 5 measures this on a small synthetic index and the integration checks compare filtered rankings with exact cosine scores, but this is not a production-scale recall benchmark: measure recall and tune `hnsw.ef_search` on realistic corpus sizes before relying on filtered retrieval.
 
 VitalWatch is a research prototype and does not provide autonomous diagnosis or treatment advice. No clinical validity, anonymity, regulatory compliance, or production readiness is claimed. Use synthetic records only until the required privacy, authorization, and security controls are implemented and tested.
+
+
+## Stage 9 query API
+
+Apply `python -m alembic upgrade head` before starting the API; migration
+0005 adds short-lived conversation topic context. Existing upload processing
+feeds the local index consumed by these routes.
+
+All routes require the existing Bearer JWT and server-side patient grant:
+
+- `POST /api/v1/patients/{patient_id}/retrieve`: local evidence only, no provider calls.
+- `POST /api/v1/patients/{patient_id}/query`: evidence plus typed orchestration result,
+  citations, provider/model usage, clinician-review flag and verification summary.
+- `DELETE /api/v1/patients/{patient_id}/conversations/{conversation_id}`: delete context
+  owned by the authenticated user within this patient scope.
+
+Request example: `{"question":"Interpret potassium"}`.
+Omit document_ids to search all authorized patient documents; an empty list means
+no documents. Filters also support timezone-aware as_of, created_from and created_to.
+Retrieval is bounded by RETRIEVAL_TOP_K; document listing retains page/page_size pagination.
+No observation evidence returns insufficient_evidence without calling a provider.
+The response records provider failures in provider_usage. If the remaining providers cannot
+support a verified answer, the API returns a typed abstention with the local evidence.
+OpenAPI schemas are available at /docs when API_DOCS_ENABLED is enabled.
+
+A query returns a conversation_id. Supply it on a subsequent query to reuse the
+most recent explicit lab topics for an otherwise ambiguous follow-up. Only canonical lab names
+are stored, never questions, answers, measurements or prompts. Context is scoped to
+both user and patient, expires after 24 hours, and expired rows are physically purged
+when new context is created. For idle installations, schedule
+`DELETE FROM conversations WHERE expires_at <= now()` using the database operator's
+maintenance tooling. Follow-ups always retrieve evidence again; context never supplies
+medical facts. Explicitly name a new topic or begin a new conversation when changing subjects.
+
+Stage 10 prediction contracts and Part 1 remain deferred. No live provider keys are
+required by the tests.
+

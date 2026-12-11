@@ -123,3 +123,14 @@ class ChunkEmbeddingModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
+
+
+class ConversationModel(Base):
+    """Expiring navigation context, never a source of medical facts."""
+
+    __tablename__ = "conversations"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[str] = mapped_column(String(128), index=True)
+    patient_id: Mapped[str] = mapped_column(String(128), index=True)
+    topics: Mapped[list[str]] = mapped_column(JSON)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

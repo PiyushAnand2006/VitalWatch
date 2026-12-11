@@ -18,6 +18,7 @@ from app.orchestration.service import build_orchestration_service
 from app.privacy.dispatch import ApprovedDispatcher
 from app.privacy.engine import PresidioPiiAnalyzer
 from app.privacy.gate import PrivacyGate
+from app.repositories.conversations import ConversationRepository
 from app.repositories.documents import DocumentRepository, PatientGrantRepository
 from app.repositories.embeddings import ChunkEmbeddingRepository
 from app.repositories.privacy import PrivacyApprovalRepository
@@ -64,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.audit_service = AuditService(LoggingAuditSink())
     database = get_database_manager(resolved_settings)
     app.state.database = database
+    app.state.conversations = ConversationRepository(database.sessionmaker)
     app.state.patient_grants = PatientGrantRepository(database.sessionmaker)
     app.state.document_repository = DocumentRepository(database.sessionmaker)
     app.state.document_storage = LocalDocumentStorage(resolved_settings.document_storage_directory)

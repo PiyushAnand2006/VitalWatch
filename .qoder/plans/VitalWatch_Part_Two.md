@@ -183,10 +183,10 @@ After each stage, run its focused tests and then the complete current suite with
 - **Gate:** execute the compiled LangGraph against mocked providers for both success and every failure route, and verify final answers cannot be marked verified before all checks pass. ✅ (55 focused Stage 8 tests pass against the compiled graph with mocked providers and the real privacy gate/dispatch guard; no live provider call was made.)
 
 ### Stage 9 — Complete Part 2 API and vertical slice
-- [ ] Add authorized `/retrieve` and `/query` endpoints plus response statuses, citations, verification summaries, model metadata, and clinician-review flags.
-- [ ] Connect upload through final orchestration using dependency injection; keep business logic outside route handlers.
-- [ ] Add minimal user/patient-scoped follow-up context stored in PostgreSQL with retention/deletion controls; every patient-specific follow-up re-retrieves evidence.
-- [ ] Complete OpenAPI documentation, safe error models, pagination, and configuration/setup instructions.
+- [x] Add authorized `/retrieve` and `/query` endpoints plus response statuses, citations, verification summaries, model metadata, and clinician-review flags.
+- [x] Connect upload through final orchestration using dependency injection; keep business logic outside route handlers.
+- [x] Add minimal user/patient-scoped follow-up context stored in PostgreSQL with retention/deletion controls; every patient-specific follow-up re-retrieves evidence.
+- [x] Complete OpenAPI documentation, safe error models, pagination, and configuration/setup instructions.
 - **Tests:** full synthetic upload → extraction/OCR → chunks → local embeddings → pgvector → retrieval → evidence → privacy → mocked panel/debate → adjudication → cited response; retrieval-only/local-only modes; insufficient evidence; provider outage; conversation isolation; and unauthorized source access.
 - **Gate:** the independent document-only vertical slice passes with no prediction payload and no SLM/Part 1 imports.
 
@@ -204,6 +204,7 @@ After each stage, run its focused tests and then the complete current suite with
 - [ ] Produce a final report separating implemented/tested behavior, mocked versus real integrations, skipped/blocked checks, known limitations, and deferred work.
 - **Final checks:** run the full test suite, ruff, format check, mypy, and synthetic end-to-end/security/contract suites; inspect that no secrets or patient data were added.
 - **Completion rule:** report exact commands, pass/fail/skip counts, and unresolved failures. Do not claim OCR, live providers, clinical validity, anonymity, regulatory compliance, or any unexecuted acceptance criterion as complete.
+- Verification report: [Stage 11 results](../../docs/part2-verification.md). Exact outbound request approval was implemented and verified in the follow-up.
 
 ## 5. Stage-result reporting format
 
