@@ -43,7 +43,7 @@ flowchart TD
   H[Authenticated query and patient scope] --> I[Document ingestion and extraction]
   I --> J[Clinical-aware chunking]
   J --> K[Local all-MiniLM-L6-v2 embeddings]
-  K --> L[(Patient-scoped Chroma)]
+  K --> L[(Patient-scoped PostgreSQL + pgvector)]
   H --> M[Query embedding and retrieval]
   L --> M
   M --> N[Evidence structuring and Pydantic validation]
@@ -420,3 +420,35 @@ Assess unsupported claims, evidence-reference accuracy, temporal
 ordering, uncertainty/abstention, retrieval relevance, schema validity,
 and privacy-filter failures. This is an exploratory reasoning
 evaluation, not proof of clinical efficacy.
+
+## Implemented Part 2 backend
+
+Part 2 runs independently with FastAPI, PostgreSQL, pgvector, and LangGraph.
+The earlier stack and dashboard proposals describe the broader project.
+
+```mermaid
+flowchart LR
+  Client --> Access[JWT and server-side patient grant]
+  Access --> Upload[Upload and local extraction or OCR]
+  Upload --> Files[(Private originals and extraction output)]
+  Upload --> Embed[Chunk and embed locally]
+  Embed --> DB[(PostgreSQL and pgvector)]
+  Access --> Search[Patient-scoped retrieval]
+  DB --> Search
+  Search --> Evidence[Structured evidence with source provenance]
+  Evidence --> Local[Retrieve response]
+  Evidence --> Gate[Presidio and destination-bound evidence approval]
+  Gate -->|Approved| Graph[LangGraph panel, debate, and adjudication]
+  Graph --> Verify[Deterministic final verification]
+  Verify --> Result[Cited result or abstention]
+  Gate -->|Blocked| Result
+  DB --> Context[Expiring follow-up topics]
+  Context --> Search
+  DB --> Prediction[Optional local prediction snapshot]
+  Prediction --> Verify
+```
+
+The provider boundary receives minimized evidence and sanitized debate material.
+Prediction snapshots, raw source text, and conversation rows stay local. See the
+[Stage 11 report](../docs/part2-verification.md) for the exact approval boundary
+and deployment gaps.

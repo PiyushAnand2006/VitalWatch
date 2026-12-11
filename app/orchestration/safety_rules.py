@@ -40,9 +40,7 @@ def evaluate_urgent_rules(
             if value is None:
                 continue
             if _compare(value, rule.operator, threshold):
-                findings.append(
-                    UrgentFinding(label=rule.label, observation_ref=observation.ref)
-                )
+                findings.append(UrgentFinding(label=rule.label, observation_ref=observation.ref))
     return findings
 
 

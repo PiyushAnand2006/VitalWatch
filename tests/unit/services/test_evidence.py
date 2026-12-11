@@ -165,9 +165,7 @@ def test_pending_lab_is_missing_information() -> None:
 
     assert observation.value_lexeme is None
     assert observation.status is ObservationStatus.MISSING
-    package = EvidenceCompiler().compile(
-        retrieval=_retrieval(("p1-c1", "Potassium: pending"))
-    )
+    package = EvidenceCompiler().compile(retrieval=_retrieval(("p1-c1", "Potassium: pending")))
     assert package.missing_information == ["Potassium"]
 
 
@@ -273,9 +271,7 @@ def test_observation_on_as_of_date_is_kept() -> None:
 
 
 def test_package_resolves_evidence_to_source_provenance() -> None:
-    package = EvidenceCompiler().compile(
-        retrieval=_retrieval(("p1-c1", "Sodium 140 mmol/L"))
-    )
+    package = EvidenceCompiler().compile(retrieval=_retrieval(("p1-c1", "Sodium 140 mmol/L")))
     evidence_id = package.observations[0].evidence_id
 
     source = package.resolve(evidence_id)
@@ -345,9 +341,7 @@ def test_malformed_contracts_are_rejected() -> None:
 
 
 def test_evidence_package_is_immutable() -> None:
-    package = EvidenceCompiler().compile(
-        retrieval=_retrieval(("p1-c1", "Sodium 140 mmol/L"))
-    )
+    package = EvidenceCompiler().compile(retrieval=_retrieval(("p1-c1", "Sodium 140 mmol/L")))
 
     with pytest.raises(ValidationError):
         package.query = "mutated"  # type: ignore[misc]

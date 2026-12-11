@@ -43,10 +43,7 @@ def test_varied_identifiers_are_redacted_without_raw_values(
 def test_internal_and_evidence_identifiers_are_tokenized(
     presidio: PresidioPiiAnalyzer, on_date: date
 ) -> None:
-    text = (
-        "document id 8f14e45f-ceea-467a-9d1b-1c2d3e4f5a6b "
-        "and ev_0123456789abcdef01234567"
-    )
+    text = "document id 8f14e45f-ceea-467a-9d1b-1c2d3e4f5a6b and ev_0123456789abcdef01234567"
 
     result = redact_text(text, analyzer=presidio, vault=TokenVault(), on_date=on_date)
 
@@ -55,24 +52,16 @@ def test_internal_and_evidence_identifiers_are_tokenized(
     assert result.counts["INTERNAL_ID"] == 2
 
 
-def test_malformed_dob_fails_closed(
-    presidio: PresidioPiiAnalyzer, on_date: date
-) -> None:
-    result = redact_text(
-        "DOB 99/99/9999", analyzer=presidio, vault=TokenVault(), on_date=on_date
-    )
+def test_malformed_dob_fails_closed(presidio: PresidioPiiAnalyzer, on_date: date) -> None:
+    result = redact_text("DOB 99/99/9999", analyzer=presidio, vault=TokenVault(), on_date=on_date)
 
     assert "99/99/9999" not in result.text
     assert result.text == "[DOB_REDACTED]"
     assert "invalid_dob" in result.flags
 
 
-def test_ambiguous_numeric_dob_is_not_guessed(
-    presidio: PresidioPiiAnalyzer, on_date: date
-) -> None:
-    result = redact_text(
-        "DOB 01/02/1940", analyzer=presidio, vault=TokenVault(), on_date=on_date
-    )
+def test_ambiguous_numeric_dob_is_not_guessed(presidio: PresidioPiiAnalyzer, on_date: date) -> None:
+    result = redact_text("DOB 01/02/1940", analyzer=presidio, vault=TokenVault(), on_date=on_date)
 
     assert "01/02/1940" not in result.text
     assert result.text == "[DOB_REDACTED]"
@@ -82,9 +71,7 @@ def test_ambiguous_numeric_dob_is_not_guessed(
 def test_age_90_plus_is_generalized_and_flagged(
     presidio: PresidioPiiAnalyzer, on_date: date
 ) -> None:
-    result = redact_text(
-        "age 92-year-old", analyzer=presidio, vault=TokenVault(), on_date=on_date
-    )
+    result = redact_text("age 92-year-old", analyzer=presidio, vault=TokenVault(), on_date=on_date)
 
     assert result.text == "[AGE_BAND_90_plus]"
     assert "age_90_plus" in result.flags

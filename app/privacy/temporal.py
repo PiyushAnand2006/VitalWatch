@@ -21,9 +21,7 @@ _MONTHS = {
     "dec": 12,
 }
 
-_ISO_OR_YEAR_FIRST = re.compile(
-    r"\b(?P<year>\d{4})[-/](?P<month>\d{1,2})[-/](?P<day>\d{1,2})\b"
-)
+_ISO_OR_YEAR_FIRST = re.compile(r"\b(?P<year>\d{4})[-/](?P<month>\d{1,2})[-/](?P<day>\d{1,2})\b")
 _US_SLASH = re.compile(r"\b(?P<first>\d{1,2})/(?P<second>\d{1,2})/(?P<year>\d{4})\b")
 _MONTH_NAME_FIRST = re.compile(
     r"\b(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2}),?\s+(?P<year>\d{4})\b"

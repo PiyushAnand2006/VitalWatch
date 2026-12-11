@@ -55,11 +55,7 @@ def find_internal_contradictions(
 
     asserted: dict[str, set[str]] = {}
     for claim in candidate.claims:
-        labs = {
-            lab
-            for ref in claim.evidence_refs
-            for lab in ref_labs.get(ref, frozenset())
-        }
+        labs = {lab for ref in claim.evidence_refs for lab in ref_labs.get(ref, frozenset())}
         allowed = {
             (lexeme, unit)
             for ref in claim.evidence_refs
@@ -76,7 +72,5 @@ def find_internal_contradictions(
             for lab in labs:
                 asserted.setdefault(lab, set()).add(f"{number.lexeme} {number.unit}")
     return [
-        f"{lab}: {', '.join(sorted(values))}"
-        for lab, values in asserted.items()
-        if len(values) > 1
+        f"{lab}: {', '.join(sorted(values))}" for lab, values in asserted.items() if len(values) > 1
     ]

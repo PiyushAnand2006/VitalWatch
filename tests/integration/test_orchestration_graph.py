@@ -217,9 +217,7 @@ def make_service(
         local_only=local_only,
         fallback_enabled=False,
     )
-    reasoning = tuple(
-        name for name in providers if name.startswith("reasoner")
-    )
+    reasoning = tuple(name for name in providers if name.startswith("reasoner"))
     deps = OrchestrationDependencies(
         router=router,
         reasoning_slots=reasoning,
@@ -407,9 +405,7 @@ async def test_malformed_candidates_repaired_once_can_still_verify() -> None:
 async def test_wrong_value_is_rejected_and_never_adjudicated() -> None:
     wrong = json.dumps(
         {
-            "facts": [
-                {"text": "Potassium was 5.9 mmol/L [EV_1].", "evidence_refs": ["[EV_1]"]}
-            ],
+            "facts": [{"text": "Potassium was 5.9 mmol/L [EV_1].", "evidence_refs": ["[EV_1]"]}],
             "hypotheses": [],
             "conflicts": [],
             "missing_information": [],
@@ -436,9 +432,7 @@ async def test_wrong_value_is_rejected_and_never_adjudicated() -> None:
 async def test_unknown_evidence_reference_is_rejected() -> None:
     unknown = json.dumps(
         {
-            "facts": [
-                {"text": "Potassium was 5.4 mmol/L [EV_9].", "evidence_refs": ["[EV_9]"]}
-            ],
+            "facts": [{"text": "Potassium was 5.4 mmol/L [EV_9].", "evidence_refs": ["[EV_9]"]}],
             "hypotheses": [],
             "conflicts": [],
             "missing_information": [],
@@ -464,9 +458,7 @@ async def test_unknown_evidence_reference_is_rejected() -> None:
 async def test_unsupported_claim_is_rejected() -> None:
     unsupported = json.dumps(
         {
-            "facts": [
-                {"text": "The patient looks fine [EV_1].", "evidence_refs": ["[EV_1]"]}
-            ],
+            "facts": [{"text": "The patient looks fine [EV_1].", "evidence_refs": ["[EV_1]"]}],
             "hypotheses": [],
             "conflicts": [],
             "missing_information": [],
@@ -632,9 +624,7 @@ async def test_provider_call_budget_is_enforced() -> None:
 
     assert result.status is OrchestrationStatus.VERIFICATION_FAILED
     reasoning_calls = sum(
-        provider.calls
-        for name, provider in providers.items()
-        if name.startswith("reasoner")
+        provider.calls for name, provider in providers.items() if name.startswith("reasoner")
     )
     assert reasoning_calls == 3
     assert sum(provider.calls for provider in providers.values()) == 3

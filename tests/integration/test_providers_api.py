@@ -65,9 +65,7 @@ def test_provider_status_reports_configuration_without_secrets(tmp_path: Path) -
         llm_adjudicator_provider="nvidia",
         llm_adjudicator_model="synthetic-nvidia-adjudicator",
     ) as client:
-        response = client.get(
-            "/api/v1/providers", headers={"Authorization": f"Bearer {_bearer()}"}
-        )
+        response = client.get("/api/v1/providers", headers={"Authorization": f"Bearer {_bearer()}"})
 
     assert response.status_code == 200
     body = response.json()
@@ -106,9 +104,7 @@ def test_provider_status_reports_configuration_without_secrets(tmp_path: Path) -
 
 def test_default_configuration_reports_every_slot_unconfigured(tmp_path: Path) -> None:
     with make_client(tmp_path) as client:
-        response = client.get(
-            "/api/v1/providers", headers={"Authorization": f"Bearer {_bearer()}"}
-        )
+        response = client.get("/api/v1/providers", headers={"Authorization": f"Bearer {_bearer()}"})
 
     assert response.status_code == 200
     body = response.json()

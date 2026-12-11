@@ -57,9 +57,7 @@ def test_requested_missing_lab_is_reported_without_a_fake_observation() -> None:
     selected = select_observations(evidence, policy)
 
     assert selected == []
-    assert select_missing_information(evidence, observations=selected, policy=policy) == [
-        "Sodium"
-    ]
+    assert select_missing_information(evidence, observations=selected, policy=policy) == ["Sodium"]
 
 
 def test_findings_and_conflicts_follow_the_selected_scope() -> None:

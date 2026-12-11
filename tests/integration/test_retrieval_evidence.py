@@ -56,9 +56,7 @@ async def _index_document(
     )
     extraction = ExtractedDocument(
         pages=[
-            ExtractedPage(
-                page_number=1, text=text, method=ExtractionMethod.TEXT, quality="high"
-            )
+            ExtractedPage(page_number=1, text=text, method=ExtractionMethod.TEXT, quality="high")
         ]
     )
     storage.store(
@@ -168,9 +166,7 @@ async def test_retrieval_to_evidence_with_real_embeddings_and_pgvector(
     }
     conflicting = EvidenceCompiler().compile(retrieval=without_boundary)
     sodium_conflict = next(
-        conflict
-        for conflict in conflicting.conflicts
-        if conflict.canonical_name == "Sodium"
+        conflict for conflict in conflicting.conflicts if conflict.canonical_name == "Sodium"
     )
     assert set(sodium_conflict.value_lexemes) == {"140", "148"}
 
@@ -191,8 +187,7 @@ async def test_cross_patient_retrieval_returns_only_authorized_evidence(
     assert all("148" not in item.text for item in retrieval.items)
     package = EvidenceCompiler().compile(retrieval=retrieval)
     assert all(
-        observation.source.document_id == foreign_document
-        for observation in package.observations
+        observation.source.document_id == foreign_document for observation in package.observations
     )
 
 
@@ -217,9 +212,7 @@ async def test_document_filter_limits_candidates(
 async def test_no_evidence_states_with_real_embeddings(
     sessions: DatabaseSessionManager, tmp_path: Path
 ) -> None:
-    embeddings, _, _, _ = await _seed(
-        sessions, LocalDocumentStorage(tmp_path / "documents")
-    )
+    embeddings, _, _, _ = await _seed(sessions, LocalDocumentStorage(tmp_path / "documents"))
     service = _retrieval(embeddings, sessions)
 
     unknown_patient = await service.retrieve(
@@ -228,9 +221,7 @@ async def test_no_evidence_states_with_real_embeddings(
     strict = RetrievalService(
         ChunkEmbeddingRepository(sessions.sessionmaker), embeddings, min_score=0.999
     )
-    strict_result = await strict.retrieve(
-        patient_id="synthetic-patient-a", query="sodium level"
-    )
+    strict_result = await strict.retrieve(patient_id="synthetic-patient-a", query="sodium level")
 
     assert unknown_patient.status is RetrievalStatus.NO_EVIDENCE
     assert unknown_patient.reason is NoEvidenceReason.NO_MATCHING_DOCUMENTS

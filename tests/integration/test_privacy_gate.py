@@ -56,9 +56,7 @@ def gate_for(
     return gate, repository
 
 
-def row_json(
-    connection: psycopg.Connection[tuple[object, ...]], approval_id: object
-) -> str:
+def row_json(connection: psycopg.Connection[tuple[object, ...]], approval_id: object) -> str:
     row = connection.execute(
         "select row_to_json(t)::text from privacy_approvals t where id = %s",
         (approval_id,),
@@ -71,8 +69,7 @@ async def test_migration_creates_the_privacy_approval_table(
     postgres_connection: psycopg.Connection[tuple[object, ...]],
 ) -> None:
     columns = postgres_connection.execute(
-        "select column_name from information_schema.columns "
-        "where table_name = 'privacy_approvals'"
+        "select column_name from information_schema.columns where table_name = 'privacy_approvals'"
     ).fetchall()
 
     names = {row[0] for row in columns}
@@ -130,10 +127,7 @@ async def test_review_decision_is_audited_without_a_payload(
     postgres_connection: psycopg.Connection[tuple[object, ...]],
 ) -> None:
     gate, repository = gate_for(sessions)
-    question = (
-        "John Smith, MRN: AB-123456, at Mercy Hospital: "
-        "what does the potassium result mean?"
-    )
+    question = "John Smith, MRN: AB-123456, at Mercy Hospital: what does the potassium result mean?"
 
     decision = await gate.prepare(
         evidence=make_evidence(),
@@ -247,8 +241,7 @@ async def test_local_only_is_rejected_and_records_no_payload(
     assert decision.reason_codes == ["local_only_mode"]
     assert decision.payload is None
     row = postgres_connection.execute(
-        "select status, payload_sha256, reason_codes::text "
-        "from privacy_approvals where id = %s",
+        "select status, payload_sha256, reason_codes::text from privacy_approvals where id = %s",
         (decision.approval_id,),
     ).fetchone()
     assert row is not None
@@ -262,9 +255,7 @@ async def test_invalid_provenance_is_rejected_before_presidio(
     postgres_connection: psycopg.Connection[tuple[object, ...]],
 ) -> None:
     gate, _ = gate_for(sessions)
-    observation = make_observation().model_copy(
-        update={"value_decimal": Decimal("9.9")}
-    )
+    observation = make_observation().model_copy(update={"value_decimal": Decimal("9.9")})
 
     decision = await gate.prepare(
         evidence=make_evidence(observations=[observation]),

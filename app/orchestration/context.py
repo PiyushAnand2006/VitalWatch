@@ -169,15 +169,11 @@ def _matches(payload_observation: MinimizedObservation, candidate: ParsedObserva
         and payload_observation.value != candidate.value_lexeme
     ):
         return False
-    if (
-        payload_observation.unit is not None
-        and payload_observation.unit != candidate.unit_lexeme
-    ):
+    if payload_observation.unit is not None and payload_observation.unit != candidate.unit_lexeme:
         return False
     if (
         payload_observation.date is not None
-        and payload_observation.date
-        != generalize_observed_date(candidate.observed_date)
+        and payload_observation.date != generalize_observed_date(candidate.observed_date)
     ):
         return False
     return True

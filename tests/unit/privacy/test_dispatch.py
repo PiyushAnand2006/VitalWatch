@@ -142,9 +142,7 @@ async def test_expired_approval_is_blocked_without_consuming() -> None:
     gate = make_gate(store)
     decision, _ = await approved(gate, store)
     too_late = NOW + timedelta(seconds=301)
-    dispatcher = ApprovedDispatcher(
-        approvals=store, local_only=False, clock=lambda: too_late
-    )
+    dispatcher = ApprovedDispatcher(approvals=store, local_only=False, clock=lambda: too_late)
     transport = SpyTransport()
 
     result = await dispatcher.dispatch(
@@ -215,9 +213,7 @@ async def test_fallback_requires_a_fresh_approval() -> None:
     decision, _ = await approved(gate, store)
     dispatcher = ApprovedDispatcher(approvals=store, local_only=False, clock=lambda: NOW)
     transport = SpyTransport()
-    fallback_destination = DESTINATION.model_copy(
-        update={"provider": "fallback-provider"}
-    )
+    fallback_destination = DESTINATION.model_copy(update={"provider": "fallback-provider"})
 
     first = await dispatcher.dispatch(
         approval_id=decision.approval_id,

@@ -39,9 +39,7 @@ def upgrade() -> None:
         sa.Column("consumed_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(
-        "ix_privacy_approvals_request_id", "privacy_approvals", ["request_id"]
-    )
+    op.create_index("ix_privacy_approvals_request_id", "privacy_approvals", ["request_id"])
     op.create_index("ix_privacy_approvals_status", "privacy_approvals", ["status"])
     op.create_index(
         "ix_privacy_approvals_status_created",
@@ -51,9 +49,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index(
-        "ix_privacy_approvals_status_created", table_name="privacy_approvals"
-    )
+    op.drop_index("ix_privacy_approvals_status_created", table_name="privacy_approvals")
     op.drop_index("ix_privacy_approvals_status", table_name="privacy_approvals")
     op.drop_index("ix_privacy_approvals_request_id", table_name="privacy_approvals")
     op.drop_table("privacy_approvals")

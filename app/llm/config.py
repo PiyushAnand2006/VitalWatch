@@ -103,10 +103,7 @@ def _provider_endpoint(
         )
     if settings.llama_base_url is None:
         raise ValueError("Llama provider requires LLAMA_BASE_URL")
-    return (
-        f"{settings.llama_base_url.rstrip('/')}"
-        f"/{settings.llama_chat_route.lstrip('/')}"
-    )
+    return f"{settings.llama_base_url.rstrip('/')}/{settings.llama_chat_route.lstrip('/')}"
 
 
 def resolve_slots(settings: Settings) -> dict[ModelSlot, SlotConfig]:
@@ -152,8 +149,7 @@ def build_provider_registry(
     """Build one adapter per enabled-or-configured slot, sharing rate limits."""
 
     limiters = {
-        provider: AsyncRateLimiter(settings.llm_rate_limit_per_minute)
-        for provider in ProviderKind
+        provider: AsyncRateLimiter(settings.llm_rate_limit_per_minute) for provider in ProviderKind
     }
     providers: dict[ModelSlot, LLMProvider] = {}
     for slot, config in slots.items():
@@ -179,9 +175,7 @@ def build_provider_registry(
     return ProviderRegistry(providers=providers)
 
 
-def describe_providers(
-    settings: Settings, slots: dict[ModelSlot, SlotConfig]
-) -> ProvidersResponse:
+def describe_providers(settings: Settings, slots: dict[ModelSlot, SlotConfig]) -> ProvidersResponse:
     """Build a route response containing no keys, headers, or prompts."""
 
     provider_statuses = []

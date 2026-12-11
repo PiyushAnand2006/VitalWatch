@@ -30,17 +30,14 @@ class OpenAICompatibleProvider(BaseHTTPProvider):
         return {
             "model": self.model,
             "messages": [
-                {"role": message.role, "content": message.content}
-                for message in request.messages
+                {"role": message.role, "content": message.content} for message in request.messages
             ],
             "temperature": request.temperature,
             "max_tokens": request.max_output_tokens,
             "stream": False,
         }
 
-    def _normalize(
-        self, data: dict[str, Any], request: LLMRequest, latency_ms: int
-    ) -> LLMResponse:
+    def _normalize(self, data: dict[str, Any], request: LLMRequest, latency_ms: int) -> LLMResponse:
         choices = data["choices"]
         if not isinstance(choices, list) or not choices:
             raise LLMProviderError(LLMErrorCode.MALFORMED_RESPONSE)
@@ -105,10 +102,6 @@ class LlamaCompatibleProvider(OpenAICompatibleProvider):
     def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json", "Accept": "application/json"}
         if self._api_key and self._auth_header:
-            value = (
-                f"{self._auth_scheme} {self._api_key}"
-                if self._auth_scheme
-                else self._api_key
-            )
+            value = f"{self._auth_scheme} {self._api_key}" if self._auth_scheme else self._api_key
             headers[self._auth_header] = value
         return headers

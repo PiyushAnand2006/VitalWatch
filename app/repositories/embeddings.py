@@ -199,9 +199,7 @@ class ChunkEmbeddingRepository:
         return int(total or 0)
 
     @staticmethod
-    async def _reject_incompatible_index(
-        session: AsyncSession, model: EmbeddingModelInfo
-    ) -> None:
+    async def _reject_incompatible_index(session: AsyncSession, model: EmbeddingModelInfo) -> None:
         """Refuse to mix a second model identity into the same vector index."""
 
         identities = (

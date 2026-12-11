@@ -130,4 +130,3 @@ def test_report_schema_rejects_counts_below_zero() -> None:
             chunks_indexed=0,
             failed_document_ids=[],
         )
-

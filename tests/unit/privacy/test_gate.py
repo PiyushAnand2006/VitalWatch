@@ -295,9 +295,7 @@ async def test_empty_and_oversized_questions_are_rejected_without_analysis() -> 
 
 async def test_invalid_provenance_is_rejected_before_analysis() -> None:
     gate, _, analyzer = make_gate()
-    observation = make_observation().model_copy(
-        update={"value_decimal": Decimal("9.9")}
-    )
+    observation = make_observation().model_copy(update={"value_decimal": Decimal("9.9")})
     evidence = make_evidence(observations=[observation])
 
     decision = await gate.prepare(
@@ -424,6 +422,4 @@ async def test_audit_records_hash_patient_and_actor_references(caplog) -> None:
     assert "John Smith" not in serialized
     assert "Mercy Hospital" not in serialized
     assert PATIENT_ID not in serialized
-    assert all(
-        "John Smith" not in message.getMessage() for message in caplog.records
-    )
+    assert all("John Smith" not in message.getMessage() for message in caplog.records)

@@ -199,12 +199,12 @@ After each stage, run its focused tests and then the complete current suite with
 - **Gate:** document-only tests still pass unchanged and prediction-contract tests pass without any temporal model code.
 
 ### Stage 11 — Final verification and reporting
-- [ ] Update README, `.env.example`, Mermaid architecture, API/schema/configuration documentation, re-indexing/deletion/retention procedures, and limitations.
-- [ ] Review dependencies, storage permissions/encryption-at-rest deployment strategy, secrets, logs, error responses, and privacy call paths.
-- [ ] Produce a final report separating implemented/tested behavior, mocked versus real integrations, skipped/blocked checks, known limitations, and deferred work.
+- [x] Update README, `.env.example`, Mermaid architecture, API/schema/configuration documentation, re-indexing/deletion/retention procedures, and limitations.
+- [x] Review dependencies, storage permissions/encryption-at-rest deployment strategy, secrets, logs, error responses, and privacy call paths.
+- [x] Produce a final report separating implemented/tested behavior, mocked versus real integrations, skipped/blocked checks, known limitations, and deferred work.
 - **Final checks:** run the full test suite, ruff, format check, mypy, and synthetic end-to-end/security/contract suites; inspect that no secrets or patient data were added.
 - **Completion rule:** report exact commands, pass/fail/skip counts, and unresolved failures. Do not claim OCR, live providers, clinical validity, anonymity, regulatory compliance, or any unexecuted acceptance criterion as complete.
-- Verification report: [Stage 11 results](../../docs/part2-verification.md). Exact outbound request approval was implemented and verified in the follow-up.
+- Verification report: [Stage 11 results](../../docs/part2-verification.md). Exact outbound request approval remains open.
 
 ## 5. Stage-result reporting format
 

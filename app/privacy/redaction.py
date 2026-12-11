@@ -62,9 +62,7 @@ class TokenVault:
         existing = self._tokens_by_value.get(key)
         if existing is not None:
             return existing
-        label = _TOKEN_LABELS.get(
-            entity_type, re.sub(r"[^A-Z0-9_]", "_", entity_type.upper())
-        )
+        label = _TOKEN_LABELS.get(entity_type, re.sub(r"[^A-Z0-9_]", "_", entity_type.upper()))
         index = self._counters.get(label, 0) + 1
         self._counters[label] = index
         token = f"[{label}_{index}]"

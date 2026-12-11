@@ -164,7 +164,6 @@ class RetrievalService:
         )
 
 
-
 def _deduplicate(matches: Sequence[ChunkMatch]) -> tuple[list[ChunkMatch], int]:
     """Drop lower-ranked chunks whose content overlaps a better-ranked sibling."""
 

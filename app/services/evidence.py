@@ -418,9 +418,7 @@ def _summarize(
         elif not value_pairs:
             status = FindingStatus.MISSING
             missing_information.append(canonical_name)
-        elif all(
-            observation.status is ObservationStatus.UNCERTAIN for observation in group
-        ):
+        elif all(observation.status is ObservationStatus.UNCERTAIN for observation in group):
             status = FindingStatus.UNCERTAIN
         else:
             status = FindingStatus.EXPLICIT

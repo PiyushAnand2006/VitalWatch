@@ -132,9 +132,7 @@ class QuestionPolicy:
     requested_labs: frozenset[str]
 
 
-def classify_question(
-    question: str, aliases: Mapping[str, str] = LAB_ALIASES
-) -> QuestionPolicy:
+def classify_question(question: str, aliases: Mapping[str, str] = LAB_ALIASES) -> QuestionPolicy:
     """Classify a question and derive its allow-listed lab scope."""
 
     lowered = question.casefold()
@@ -184,9 +182,7 @@ def select_observations(
     ]
 
 
-def _scoped_labs(
-    observations: Sequence[ParsedObservation], policy: QuestionPolicy
-) -> set[str]:
+def _scoped_labs(observations: Sequence[ParsedObservation], policy: QuestionPolicy) -> set[str]:
     """Labs that stay in scope: the selected observations, intersected with the request."""
 
     allowed = {observation.canonical_name for observation in observations}
@@ -230,9 +226,7 @@ def select_missing_information(
     if not policy.requested_labs:
         return list(evidence.missing_information)
     observed = {observation.canonical_name for observation in observations}
-    declared = {
-        name for name in evidence.missing_information if name in policy.requested_labs
-    }
+    declared = {name for name in evidence.missing_information if name in policy.requested_labs}
     requested_missing = set(policy.requested_labs) - observed
     return sorted(declared | requested_missing)
 
@@ -262,9 +256,7 @@ class QuasiIdentifierReviewer:
             "AGE" in entity_types or "DATE_OF_BIRTH" in entity_types
         ):
             reasons.append("facility_and_age")
-        if "PERSON" in entity_types and (
-            "FACILITY" in entity_types or "DATE_TIME" in entity_types
-        ):
+        if "PERSON" in entity_types and ("FACILITY" in entity_types or "DATE_TIME" in entity_types):
             reasons.append("person_with_context")
         if prompt_injection:
             reasons.append("prompt_injection_suspected")

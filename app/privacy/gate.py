@@ -342,10 +342,7 @@ def _build_payload(
         MinimizedFinding(
             lab=finding.canonical_name[:128],
             status=finding.status.value,
-            refs=[
-                vault.token_for("EVIDENCE", evidence_id)
-                for evidence_id in finding.evidence_ids
-            ],
+            refs=[vault.token_for("EVIDENCE", evidence_id) for evidence_id in finding.evidence_ids],
         )
         for finding in select_findings(evidence, observations=observations, policy=policy)
     ]
@@ -363,8 +360,7 @@ def _build_payload(
                 else []
             ),
             refs=[
-                vault.token_for("EVIDENCE", evidence_id)
-                for evidence_id in conflict.evidence_ids
+                vault.token_for("EVIDENCE", evidence_id) for evidence_id in conflict.evidence_ids
             ],
         )
         for conflict in select_conflicts(evidence, observations=observations, policy=policy)

@@ -33,9 +33,7 @@ class EmbeddingService(Protocol):
         ...
 
 
-_MODEL_CACHE: dict[
-    tuple[str, str, str, str], tuple["SentenceTransformer", str]
-] = {}
+_MODEL_CACHE: dict[tuple[str, str, str, str], tuple["SentenceTransformer", str]] = {}
 _MODEL_CACHE_LOCK = threading.Lock()
 
 

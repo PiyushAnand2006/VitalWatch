@@ -27,9 +27,7 @@ def verify_evidence(
         )
     lowered = claim_text.lower()
     supported = any(
-        lab.lower() in lowered
-        for ref in evidence_refs
-        for lab in ref_labs.get(ref, frozenset())
+        lab.lower() in lowered for ref in evidence_refs for lab in ref_labs.get(ref, frozenset())
     )
     if not supported:
         return VerifierResult(

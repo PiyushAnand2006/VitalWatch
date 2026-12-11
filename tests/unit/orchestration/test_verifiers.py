@@ -136,6 +136,7 @@ def context():
     evidence = make_evidence_for(payload)
     return build_verification_context(payload, evidence)
 
+
 def claim(text: str, refs: tuple[str, ...] = ("[EV_1]",)) -> CandidateClaim:
     return CandidateClaim(text=text, evidence_refs=refs)
 
@@ -169,13 +170,9 @@ def test_schema_rejects_extra_fields_and_bad_refs() -> None:
     with pytest.raises(SchemaError):
         parse_candidate('{"facts": [], "surprise_field": true}')
     with pytest.raises(SchemaError):
-        parse_candidate(
-            '{"facts": [{"text": "x", "evidence_refs": ["EV1"]}]}'
-        )  # not token-shaped
+        parse_candidate('{"facts": [{"text": "x", "evidence_refs": ["EV1"]}]}')  # not token-shaped
     with pytest.raises(SchemaError):
-        parse_candidate(
-            '{"facts": [{"text": "x", "evidence_refs": []}]}'
-        )  # citations required
+        parse_candidate('{"facts": [{"text": "x", "evidence_refs": []}]}')  # citations required
 
 
 def test_schema_parses_adjudication_strictly() -> None:
@@ -256,9 +253,7 @@ def test_numeric_rejects_wrong_decimal() -> None:
 
 def test_numeric_rejects_wrong_unit() -> None:
     observation = make_payload().observations[0]
-    result = verify_numeric(
-        claim_text="Potassium was 5.4 mg/dL.", cited_observations=[observation]
-    )
+    result = verify_numeric(claim_text="Potassium was 5.4 mg/dL.", cited_observations=[observation])
     assert result.passed is False
 
 
@@ -538,9 +533,7 @@ def test_urgent_rule_triggers_on_configured_threshold() -> None:
     )
     payload = make_payload().model_copy(
         update={
-            "observations": [
-                make_payload().observations[0].model_copy(update={"value": "7.5"})
-            ]
+            "observations": [make_payload().observations[0].model_copy(update={"value": "7.5"})]
         }
     )
     findings = evaluate_urgent_rules(payload, rules)
@@ -566,9 +559,7 @@ def test_urgent_rule_operators() -> None:
     low = UrgentRule(label="low", lab_pattern="potassium", operator="lt", value="3.5")
     high = UrgentRule(label="high", lab_pattern="potassium", operator="gte", value="5.1")
     assert evaluate_urgent_rules(payload, (low,)) == []
-    assert [
-        finding.label for finding in evaluate_urgent_rules(payload, (high,))
-    ] == ["high"]
+    assert [finding.label for finding in evaluate_urgent_rules(payload, (high,))] == ["high"]
 
 
 def test_invalid_urgent_rule_regex_is_rejected_at_load() -> None:

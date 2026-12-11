@@ -79,9 +79,7 @@ def make_observation(
         reference_unit_lexeme=unit if low is not None else None,
         outside_reference_range=True if value is not None and low is not None else None,
         status=(
-            ObservationStatus.UNCERTAIN
-            if quality == "uncertain"
-            else ObservationStatus.EXPLICIT
+            ObservationStatus.UNCERTAIN if quality == "uncertain" else ObservationStatus.EXPLICIT
         ),
         flags=flags if quality == "high" else [*flags, EvidenceFlag.OCR_UNCERTAIN],
         observed_date_lexeme=observed_date.isoformat() if observed_date is not None else None,

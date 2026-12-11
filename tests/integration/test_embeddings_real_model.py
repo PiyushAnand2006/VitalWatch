@@ -128,9 +128,7 @@ async def test_processed_document_is_indexed_and_retrieved_from_pgvector(
             {
                 "document_id": str(document.id),
                 "pages": [page.model_dump(mode="json") for page in extraction.pages],
-                "chunks": [
-                    chunk.model_dump(mode="json") for chunk in chunk_document(extraction)
-                ],
+                "chunks": [chunk.model_dump(mode="json") for chunk in chunk_document(extraction)],
             }
         ).encode("utf-8"),
     )
@@ -199,4 +197,3 @@ async def test_real_embeddings_cannot_be_queried_for_another_patient(
     )
 
     assert foreign == []
-

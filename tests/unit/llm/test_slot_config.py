@@ -103,8 +103,7 @@ def test_llama_slot_endpoint_combines_base_url_and_route() -> None:
     slots = resolve_slots(settings)
 
     assert (
-        slots[ModelSlot.REASONER_A].endpoint
-        == "https://llama.example.invalid/v1/chat/completions"
+        slots[ModelSlot.REASONER_A].endpoint == "https://llama.example.invalid/v1/chat/completions"
     )
 
 
@@ -225,17 +224,13 @@ def test_slots_enable_only_when_external_calls_and_not_local_only() -> None:
     external_on = settings.model_copy(
         update={"external_llm_enabled": True, "privacy_local_only": False}
     )
-    enabled = {
-        slot.slot: slot.enabled for slot in describe_providers(external_on, slots).slots
-    }
+    enabled = {slot.slot: slot.enabled for slot in describe_providers(external_on, slots).slots}
     assert enabled[ModelSlot.REASONER_A] is True
     assert enabled[ModelSlot.FINAL_ADJUDICATOR] is True
     assert enabled[ModelSlot.FALLBACK] is False  # not configured
 
     local_only = external_on.model_copy(update={"privacy_local_only": True})
-    disabled = {
-        slot.slot: slot.enabled for slot in describe_providers(local_only, slots).slots
-    }
+    disabled = {slot.slot: slot.enabled for slot in describe_providers(local_only, slots).slots}
     assert disabled[ModelSlot.REASONER_A] is False
     assert disabled[ModelSlot.FINAL_ADJUDICATOR] is False
 
@@ -245,8 +240,6 @@ def test_configured_endpoints_appear_in_status_but_never_keys() -> None:
         partially_configured_settings(), resolve_slots(partially_configured_settings())
     )
 
-    adjudicator = next(
-        slot for slot in response.slots if slot.slot is ModelSlot.FINAL_ADJUDICATOR
-    )
+    adjudicator = next(slot for slot in response.slots if slot.slot is ModelSlot.FINAL_ADJUDICATOR)
     assert adjudicator.model == "synthetic-nvidia-adjudicator"
     assert adjudicator.endpoint == "https://integrate.api.nvidia.com/v1/chat/completions"

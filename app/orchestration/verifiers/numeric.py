@@ -62,8 +62,7 @@ def verify_numeric(
             (
                 (value, unit)
                 for value, unit in allowed
-                if value == number.lexeme
-                and (effective_unit is None or unit == effective_unit)
+                if value == number.lexeme and (effective_unit is None or unit == effective_unit)
             ),
             None,
         )
@@ -74,10 +73,6 @@ def verify_numeric(
                 reason_codes=["value_mismatch"],
             )
         matched.append(
-            number.lexeme
-            if effective_unit is None
-            else f"{number.lexeme} {effective_unit}"
+            number.lexeme if effective_unit is None else f"{number.lexeme} {effective_unit}"
         )
-    return Result(
-        verifier=VerifierName.NUMERIC, passed=True, matched_values=matched
-    )
+    return Result(verifier=VerifierName.NUMERIC, passed=True, matched_values=matched)

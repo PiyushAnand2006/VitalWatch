@@ -67,9 +67,7 @@ def make_gate(
 def test_varied_identifiers_never_survive_redaction(
     presidio: PresidioPiiAnalyzer, text: str
 ) -> None:
-    result = redact_text(
-        text, analyzer=presidio, vault=TokenVault(), on_date=NOW.date()
-    )
+    result = redact_text(text, analyzer=presidio, vault=TokenVault(), on_date=NOW.date())
 
     for raw in (
         "AB-123456",
@@ -237,14 +235,10 @@ async def test_presidio_unavailable_and_gate_exceptions_fail_closed() -> None:
     assert unavailable_store.records[unavailable_decision.approval_id].status is (
         PrivacyStatus.REJECTED
     )
-    assert broken_store.records[broken_decision.approval_id].status is (
-        PrivacyStatus.REJECTED
-    )
+    assert broken_store.records[broken_decision.approval_id].status is (PrivacyStatus.REJECTED)
 
 
-async def test_logs_never_contain_raw_identifiers(
-    presidio: PresidioPiiAnalyzer, caplog
-) -> None:
+async def test_logs_never_contain_raw_identifiers(presidio: PresidioPiiAnalyzer, caplog) -> None:
     gate, _ = make_gate(presidio)
     question = "John Smith at Mercy Hospital asks about the potassium result."
 
@@ -280,9 +274,7 @@ async def test_blocked_and_local_only_paths_make_zero_provider_calls(
         destination=DESTINATION,
         request_id="req-local-security",
     )
-    dispatcher = ApprovedDispatcher(
-        approvals=local_store, local_only=True, clock=lambda: NOW
-    )
+    dispatcher = ApprovedDispatcher(approvals=local_store, local_only=True, clock=lambda: NOW)
 
     if local_decision.payload is not None:
         await dispatcher.dispatch(
@@ -295,4 +287,3 @@ async def test_blocked_and_local_only_paths_make_zero_provider_calls(
     assert local_decision.status is PrivacyStatus.REJECTED
     assert local_decision.payload is None
     assert transport.calls == 0
-

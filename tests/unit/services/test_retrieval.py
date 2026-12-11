@@ -256,9 +256,7 @@ async def test_empty_document_filter_returns_no_evidence_without_querying() -> N
 @pytest.mark.parametrize("query", ["", "   ", "\n\t"])
 async def test_blank_query_is_rejected(query: str) -> None:
     with pytest.raises(AppError) as error:
-        await _service(FakeRepository([])).retrieve(
-            patient_id="synthetic-patient-a", query=query
-        )
+        await _service(FakeRepository([])).retrieve(patient_id="synthetic-patient-a", query=query)
 
     assert error.value.code == "invalid_query"
 

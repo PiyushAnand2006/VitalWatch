@@ -68,12 +68,9 @@ class _Harness:
                 json.dumps(
                     {
                         "document_id": str(document.id),
-                        "pages": [
-                            page.model_dump(mode="json") for page in extraction.pages
-                        ],
+                        "pages": [page.model_dump(mode="json") for page in extraction.pages],
                         "chunks": [
-                            chunk.model_dump(mode="json")
-                            for chunk in chunk_document(extraction)
+                            chunk.model_dump(mode="json") for chunk in chunk_document(extraction)
                         ],
                     }
                 ).encode("utf-8"),

@@ -26,7 +26,6 @@ class IndexingRepository(Protocol):
     ) -> int: ...
 
 
-
 class IndexingStorage(Protocol):
     def retrieve(self, key: str) -> bytes: ...
 
@@ -88,4 +87,3 @@ class DocumentIndexer:
                 "document_not_indexable",
                 "The document has no valid extracted text to index.",
             ) from error
-

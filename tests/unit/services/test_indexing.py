@@ -154,6 +154,3 @@ async def test_document_without_chunks_clears_its_index() -> None:
 
     assert result.chunks_indexed == 0
     assert repository.replaced[0][2] == []
-
-
-

@@ -27,9 +27,7 @@ MONTHS = {
     "november": 11,
     "december": 12,
 }
-MONTH_NAME_DATE = re.compile(
-    r"\b(" + "|".join(MONTHS) + r")\s+(\d{4})\b", re.IGNORECASE
-)
+MONTH_NAME_DATE = re.compile(r"\b(" + "|".join(MONTHS) + r")\s+(\d{4})\b", re.IGNORECASE)
 
 # English connectives that may follow a number but are never its unit.
 _UNIT_STOP_WORDS = frozenset(
@@ -109,9 +107,7 @@ def extract_measured_numbers(text: str) -> list[MeasuredNumber]:
     for match in NUMBER.finditer(cleaned):
         lexeme = match.group(0)
         unit = _unit_after(cleaned, match.end())
-        measured.append(
-            MeasuredNumber(lexeme=lexeme, unit=unit, has_decimal="." in lexeme)
-        )
+        measured.append(MeasuredNumber(lexeme=lexeme, unit=unit, has_decimal="." in lexeme))
     return measured
 
 

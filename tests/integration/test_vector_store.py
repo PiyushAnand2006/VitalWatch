@@ -406,9 +406,7 @@ async def test_hnsw_patient_filter_returns_the_exact_cosine_ranking(
         )
         ranked = sorted(range(len(patient_angles)), key=lambda index: patient_angles[index])
 
-        assert [match.chunk_id for match in matches] == [
-            f"p1-c{index + 1}" for index in ranked[:3]
-        ]
+        assert [match.chunk_id for match in matches] == [f"p1-c{index + 1}" for index in ranked[:3]]
         assert [match.score for match in matches] == pytest.approx(
             [cos(patient_angles[index]) for index in ranked[:3]], abs=1e-6
         )

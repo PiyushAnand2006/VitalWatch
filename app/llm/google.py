@@ -31,8 +31,7 @@ class GoogleProvider(BaseHTTPProvider):
         return {
             "systemInstruction": {"parts": [{"text": system_message.content}]},
             "contents": [
-                {"role": "user", "parts": [{"text": message.content}]}
-                for message in user_messages
+                {"role": "user", "parts": [{"text": message.content}]} for message in user_messages
             ],
             "generationConfig": {
                 "temperature": request.temperature,
@@ -40,9 +39,7 @@ class GoogleProvider(BaseHTTPProvider):
             },
         }
 
-    def _normalize(
-        self, data: dict[str, Any], request: LLMRequest, latency_ms: int
-    ) -> LLMResponse:
+    def _normalize(self, data: dict[str, Any], request: LLMRequest, latency_ms: int) -> LLMResponse:
         prompt_feedback = data.get("promptFeedback")
         if isinstance(prompt_feedback, dict) and prompt_feedback.get("blockReason"):
             raise LLMProviderError(LLMErrorCode.BLOCKED_RESPONSE)
