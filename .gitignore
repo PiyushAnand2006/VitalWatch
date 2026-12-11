@@ -44,6 +44,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .pytest_tmp/
+/tests/.artifacts/
 .mypy_cache/
 .ruff_cache/
 
@@ -60,3 +61,7 @@ data/
 models/
 .cache/
 *.log
+
+.stage9*/
+.stage10-*/
+.stage11-*/

@@ -4,7 +4,7 @@ Privacy-first document RAG and verified-explanation backend. This repository is 
 
 ## Current implementation status
 
-**Stages 2–6 — secure document lifecycle, local extraction, pgvector indexing, retrieval, and the mandatory privacy gate** are implemented on top of the foundation:
+The document-only backend includes:
 
 - typed environment configuration with secure defaults;
 - FastAPI application factory and private runtime-directory initialization;
@@ -23,7 +23,7 @@ Privacy-first document RAG and verified-explanation backend. This repository is 
 - Presidio-based minimization, question-specific field allow-listing, redaction/tokenization, temporal generalization, and review flags;
 - single-use, destination-bound approvals with a PII-free PostgreSQL audit table and a fail-closed local-only dispatch guard.
 
-HTTP routes for retrieval and privacy decisions, external provider adapters, LangGraph, and prediction contracts are not implemented yet. External dispatch is disabled by default; no SLM or Part 1 temporal prediction code is used.
+The API also provides patient-scoped retrieval and verified queries, bounded LangGraph orchestration, provider status, conversation context, and a local prediction handoff contract. External dispatch is disabled by default. The Part 1 engine and SLM are outside this backend.
 
 ## Requirements
 
@@ -60,7 +60,8 @@ Available endpoints:
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/api/v1/health` | Returns liveness and the request ID. |
-| GET | `/api/v1/ready` | Checks validated configuration and private document storage directory; returns HTTP 503 if directory is unavailable. |
+| GET | `/api/v1/ready` | Reports configuration, storage, PostgreSQL, and local embedding readiness. |
+| GET | `/api/v1/providers` | Reports configured provider slots without secrets. |
 | POST | `/api/v1/patients/{patient_id}/documents` | Upload an authorized PDF, TXT, PNG/JPEG, or DOCX document. |
 | GET | `/api/v1/patients/{patient_id}/documents` | List authorized document metadata with pagination. |
 | GET/DELETE | `/api/v1/patients/{patient_id}/documents/{document_id}` | Read status/metadata or delete an authorized document. |
@@ -100,7 +101,7 @@ It clears every stored chunk vector first, then re-embeds each `processed` docum
 
 ## Retrieval and deterministic evidence (Stage 5)
 
-`RetrievalService` embeds the query locally, searches only the authorized patient's chunks with pgvector cosine distance, forwards server-built document/date filters to SQL, applies a configurable relevance threshold (`RETRIEVAL_MIN_SCORE`, default `0.25`), and drops overlapping chunks from the same document and page. It returns a typed result: either `retrieved` with ranked items, or `no_evidence` with a reason (`no_matching_documents` or `below_relevance_threshold`). Retrieval never widens patient scope, and no route exposes it yet; Stage 9 adds the HTTP API.
+`RetrievalService` embeds the query locally, searches only the authorized patient's chunks with pgvector cosine distance, forwards server-built document/date filters to SQL, applies a configurable relevance threshold (`RETRIEVAL_MIN_SCORE`, default `0.25`), and drops overlapping chunks from the same document and page. It returns a typed result: either `retrieved` with ranked items, or `no_evidence` with a reason (`no_matching_documents` or `below_relevance_threshold`). Retrieval never widens patient scope. The retrieval and query endpoints below use this service.
 
 `as_of` filters use `documents.created_at` as the server-controlled availability boundary. This is conservative: a note containing facts from an earlier date but ingested later is hidden before its ingestion time, and observations whose explicit in-text date is after `as_of` are excluded from the evidence package and listed in `excluded_after_as_of`.
 
@@ -132,7 +133,9 @@ The question and evidence are processed locally:
 
 Every decision is one of `approved`, `rejected`, or `needs_review`. Only an approved decision exposes a payload. Rejections cover local-only mode, empty/oversized questions, provenance failures, Presidio unavailability or failure, unexpected gate errors, and audit-store failure. An approved payload expires after `PRIVACY_APPROVAL_TTL_SECONDS` (default 300) and can be dispatched once; `ApprovedDispatcher` rechecks status, payload digest, destination digest, and expiry, then atomically consumes the approval before calling the transport. Mutation, a wrong destination, reuse, or a fallback route without a fresh approval is blocked. The PostgreSQL `privacy_approvals` row stores hashes, counts, status, and reason/review codes only, never the question, payload, raw patient/actor ID, or PII values.
 
-Presidio uses the local spaCy model from `PRIVACY_NLP_MODEL` (default `en_core_web_sm`). If Presidio or that model is missing, the gate rejects with `presidio_unavailable` instead of sending data. Keep `PRIVACY_LOCAL_ONLY=true`; setting it to `false` also requires `EXTERNAL_LLM_ENABLED=true`, and no real provider adapter is implemented in this stage.
+The HTTP adapter serializes the complete provider body once. Before each HTTP attempt, the dispatcher scans the decoded body strings and issues a separate single-use approval bound to the exact bytes, local request ID, and destination. The adapter sends those same bytes with redirects disabled. Retries repeat the scan and approval, and fallback requires evidence approval for its own destination before its body can be approved. HTTP approvals expire no later than the evidence approval. Request IDs stay out of provider prompts, and audit rows store hashes and metadata.
+
+Presidio uses the local spaCy model from `PRIVACY_NLP_MODEL` (default `en_core_web_sm`). If Presidio or that model is missing, the gate rejects with `presidio_unavailable` instead of sending data. Keep `PRIVACY_LOCAL_ONLY=true` for local evidence retrieval. External provider dispatch additionally requires `PRIVACY_LOCAL_ONLY=false`, `EXTERNAL_LLM_ENABLED=true`, and configured model slots. The final verification report describes the approval boundary and its current limitations.
 
 ## Tests and static checks
 
@@ -142,12 +145,16 @@ python -m pytest -m "not integration"
 python -m pytest -m integration
 python -m pytest
 python -m ruff check app tests alembic
+python -m ruff format --check app tests alembic
 python -m mypy app
 ```
 
+Test code lives in `tests/unit`, `tests/integration`, and `tests/security`.
+Pytest scratch files go to the ignored `tests/.pytest_tmp` directory. Prior Phase 9, 10, 11, and privacy follow-up run artifacts are grouped by phase in `tests/.artifacts/`.
+
 Tests use only synthetic values and temporary directories. Paid provider keys and live external calls are not required.
 
-Unit and security tests load real Presidio and `en_core_web_sm`; install the model with `python -m spacy download en_core_web_sm`. Integration tests start a temporary embedded PostgreSQL 16 with pgvector through the `pgserver` development dependency, run the real Alembic migrations against it (including `privacy_approvals`), and load the real `all-MiniLM-L6-v2` model. The first integration run needs network access to download the models; later runs work from the local cache. If `pgserver`, Presidio, or a model is unavailable the tests report an error rather than passing, so a skipped privacy or Stage 4 check is not evidence of success.
+Unit and security tests load real Presidio and `en_core_web_sm`; install the model with `python -m spacy download en_core_web_sm`. Integration tests start a temporary embedded PostgreSQL 16 with pgvector through the `pgserver` development dependency, run the real Alembic migrations against it (including conversation and prediction storage), and load the real `all-MiniLM-L6-v2` model. The first integration run needs network access to download the models; later runs work from the local cache. If `pgserver`, Presidio, or a model is unavailable the tests report an error rather than passing, so a skipped privacy or Stage 4 check is not evidence of success.
 
 ## Configuration
 
@@ -172,7 +179,6 @@ python -c "import asyncio; asyncio.set_event_loop_policy(asyncio.WindowsSelector
 The HNSW index serves cosine ranking, while patient, document, and date filters are applied in SQL. pgvector versions before 0.8 scan and filter after the graph walk, so recall under very selective filters can fall below exact search. Stage 5 measures this on a small synthetic index and the integration checks compare filtered rankings with exact cosine scores, but this is not a production-scale recall benchmark: measure recall and tune `hnsw.ef_search` on realistic corpus sizes before relying on filtered retrieval.
 
 VitalWatch is a research prototype and does not provide autonomous diagnosis or treatment advice. No clinical validity, anonymity, regulatory compliance, or production readiness is claimed. Use synthetic records only until the required privacy, authorization, and security controls are implemented and tested.
-
 
 ## Stage 9 query API
 
@@ -209,7 +215,6 @@ medical facts. Explicitly name a new topic or begin a new conversation when chan
 Stage 10 prediction contracts and Part 1 remain deferred. No live provider keys are
 required by the tests.
 
-
 ## Stage 10 prediction context contract
 
 Migration `0006_prediction_context` adds a local patient registry and immutable
@@ -232,3 +237,28 @@ The graph rejects an adjudication that introduces or alters structured predictio
 The document API continues to operate without prediction input. There is no prediction
 engine or public prediction ingestion endpoint in this stage.
 
+## Operations and retention
+
+- Run Alembic through `0006_prediction_context` after configuring `DATABASE_URL`.
+  Provision the pgvector extension and a dedicated PostgreSQL role. Use encrypted
+  volumes for database files, WAL, originals, extraction files, and backups. The
+  filesystem backend writes plaintext. Restrict the storage root and database to
+  the service account and authorized operators. Do not point it at a shared folder.
+- Use a stable embedding revision. Reprocess a single document via its authorized
+  `/reprocess` route and poll its status. For a model revision change, back up the
+  old index and pause query/write traffic before `python -m app.cli rebuild-index --yes`.
+  Inspect the printed failure list before restoring traffic.
+- Delete documents via the authorized API. This removes metadata and vectors in
+  PostgreSQL, then attempts to unlink the original and extraction output. Filesystem
+  failures after database commit need an operator to reconcile orphan files against
+  a protected inventory. Apply a separate retention policy to replicas and backups.
+- Delete conversations via the scoped API or purge expired rows as described above.
+  Approval rows contain audit metadata. Define their retention separately from the
+  short dispatch expiry before scheduling a database purge. Prediction snapshots and
+  document binaries require a separate retention schedule.
+- Use HTTPS at the service boundary. Keep secrets outside version control and turn
+  off Swagger, debug mode, request body tracing, and access logs that retain patient
+  IDs or query strings in shared environments. Uvicorn supports `--no-access-log`.
+
+For exact validation results and remaining deployment constraints, see the
+[Part 2 verification report](docs/part2-verification.md).
