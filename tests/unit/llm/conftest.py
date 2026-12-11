@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from typing import Any
 
@@ -26,12 +27,20 @@ class StubClient:
         url: str,
         *,
         headers: dict[str, str],
-        json: dict[str, Any],
+        content: bytes,
+        follow_redirects: bool,
         # The stub mirrors httpx.AsyncClient.post, whose signature has this name.
         timeout: httpx.Timeout,  # noqa: ASYNC109
     ) -> httpx.Response:
+        assert not follow_redirects
         self.calls.append(
-            {"url": url, "headers": dict(headers), "json": json, "timeout": timeout}
+            {
+                "url": url,
+                "headers": dict(headers),
+                "json": json.loads(content),
+                "content": content,
+                "timeout": timeout,
+            }
         )
         outcome = self._outcomes.pop(0)
         if isinstance(outcome, Exception):

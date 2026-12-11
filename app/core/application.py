@@ -104,6 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         approval_ttl_seconds=resolved_settings.privacy_approval_ttl_seconds,
     )
     app.state.privacy_dispatcher = ApprovedDispatcher(
+        analyzer=analyzer,
         approvals=app.state.privacy_approvals,
         local_only=resolved_settings.privacy_local_only,
     )

@@ -75,9 +75,7 @@ def make_gate(store: MemoryApprovalStore) -> PrivacyGate:
     )
 
 
-async def approve_for(
-    gate: PrivacyGate, evidence: EvidencePackage, destination: object
-) -> object:
+async def approve_for(gate: PrivacyGate, evidence: EvidencePackage, destination: object) -> object:
     decision = await gate.prepare(
         evidence=evidence,
         question="Interpret the potassium result.",
@@ -426,3 +424,171 @@ async def test_provider_failures_log_no_prompts_or_secrets(
     assert synthetic_question not in caplog.text
     assert decision.payload.question not in caplog.text  # type: ignore[attr-defined]
     assert "Synthetic explanation." not in caplog.text
+
+
+@pytest.fixture(scope="module")
+def wire_analyzer():
+    from app.privacy.engine import PresidioPiiAnalyzer
+
+    return PresidioPiiAnalyzer()
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "retry",
+        "tamper",
+        "scanner_failure",
+        "store_failure",
+        "pii",
+        "reasoning",
+        "critique",
+        "revision",
+    ],
+)
+async def test_http_attempt_approval_at_the_transport_boundary(
+    scenario, monkeypatch, wire_analyzer
+) -> None:
+    from app.llm.prompts import PromptKind, build_llm_request
+    from tests.unit.llm.conftest import StubClient, json_response
+    from tests.unit.llm.test_providers import nvidia
+
+    store = MemoryApprovalStore()
+    client = StubClient(
+        [
+            json_response(503, {}),
+            json_response(200, {"choices": [{"message": {"content": "Synthetic explanation."}}]}),
+        ]
+    )
+    provider = nvidia(client)
+    slot = SlotConfig(
+        ModelSlot.REASONER_A,
+        provider.kind,
+        provider.model,
+        provider.endpoint,
+        DispatchPurpose.ADJUDICATION,
+    )
+    decision = await make_gate(store).prepare(
+        evidence=make_evidence(),
+        question="What is the potassium result?",
+        destination=slot.destination(),
+        request_id="synthetic-wire-test",
+    )
+    assert decision.payload is not None
+    dispatcher = ApprovedDispatcher(
+        approvals=store,
+        local_only=False,
+        clock=lambda: NOW,
+        analyzer=(
+            StaticAnalyzer(error=RuntimeError()) if scenario == "scanner_failure" else wire_analyzer
+        ),
+    )
+    router = ProviderRouter(
+        slots={slot.slot: slot},
+        providers={slot.slot: provider},
+        dispatcher=dispatcher,
+        local_only=False,
+        external_enabled=True,
+        fallback_enabled=False,
+    )
+    consume = dispatcher.consume_http
+    attempts = []
+
+    async def checked_consume(**kwargs):
+        attempts.append(kwargs.copy())
+        if scenario == "tamper":
+            kwargs["body"] = kwargs["body"].replace(b"within range", b"above range")
+        return await consume(**kwargs)
+
+    monkeypatch.setattr(dispatcher, "consume_http", checked_consume)
+    if scenario == "store_failure":
+        store.record_error = RuntimeError()
+    discussion = "The measurement was within range."
+    if scenario == "pii":
+        discussion += " Contact synthetic.person@example.invalid."
+    request = build_llm_request(
+        kind=PromptKind(scenario)
+        if scenario in {"reasoning", "critique", "revision"}
+        else PromptKind.ADJUDICATION,
+        payload=decision.payload,
+        request_id=decision.payload.request_id,
+        max_output_tokens=100,
+        temperature=0,
+        discussion=discussion,
+    )
+    result = await router.generate(
+        slot=slot.slot, request=request, approval_id=decision.approval_id
+    )
+    if scenario in {"retry", "reasoning", "critique", "revision"}:
+        assert result.status is RoutingStatus.COMPLETED
+        assert len(client.calls) == len(attempts) == 2
+        assert attempts[0]["approval_id"] != attempts[1]["approval_id"]
+        assert all(
+            call["content"] == attempt["body"]
+            for call, attempt in zip(client.calls, attempts, strict=True)
+        )
+        assert not await consume(**attempts[0])
+    else:
+        assert result.status is RoutingStatus.BLOCKED
+        assert not client.calls
+        if scenario == "tamper":
+            assert len(attempts) == 1
+            assert not await consume(**{**attempts[0], "request_id": "another-request"})
+            assert not await consume(
+                **{**attempts[0], "destination": fallback_config().destination()}
+            )
+            assert await consume(**attempts[0])
+
+
+@pytest.mark.parametrize("separate_approval", [False, True])
+async def test_http_fallback_needs_its_own_evidence_and_body_approval(separate_approval) -> None:
+    from tests.unit.llm.conftest import StubClient, json_response
+    from tests.unit.llm.test_providers import google, nvidia
+
+    store = MemoryApprovalStore()
+    first = StubClient([json_response(503, {})])
+    second = StubClient(
+        [json_response(200, {"candidates": [{"content": {"parts": [{"text": "Synthetic"}]}}]})]
+    )
+    providers = {ModelSlot.REASONER_A: nvidia(first, retries=0), ModelSlot.FALLBACK: google(second)}
+    slots = {
+        name: SlotConfig(name, provider.kind, provider.model, provider.endpoint, purpose)
+        for (name, provider), purpose in zip(
+            providers.items(), [DispatchPurpose.REASONING, DispatchPurpose.FALLBACK], strict=True
+        )
+    }
+    gate = make_gate(store)
+    primary = await approve_for(gate, make_evidence(), slots[ModelSlot.REASONER_A].destination())
+    fallback = (
+        await approve_for(gate, make_evidence(), slots[ModelSlot.FALLBACK].destination())
+        if separate_approval
+        else primary
+    )
+    router = ProviderRouter(
+        slots=slots,
+        providers=providers,
+        external_enabled=True,
+        local_only=False,
+        fallback_enabled=True,
+        dispatcher=ApprovedDispatcher(
+            approvals=store, local_only=False, clock=lambda: NOW, analyzer=StaticAnalyzer()
+        ),
+    )
+    result = await router.generate(
+        slot=ModelSlot.REASONER_A,
+        request=make_request(payload=primary.payload, request_id=primary.payload.request_id),
+        approval_id=primary.approval_id,
+        fallback_approval_id=fallback.approval_id,
+    )
+    assert len(first.calls) == 1
+    assert len(second.calls) == int(separate_approval)
+    assert result.status is (
+        RoutingStatus.COMPLETED if separate_approval else RoutingStatus.BLOCKED
+    )
+    wire_approvals = [
+        record
+        for record in store.records.values()
+        if "http_request_approved" in record.reason_codes
+    ]
+    assert len(wire_approvals) == (2 if separate_approval else 1)
+    assert all(record.approval_id in store.consumed for record in wire_approvals)

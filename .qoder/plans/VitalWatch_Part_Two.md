@@ -204,7 +204,7 @@ After each stage, run its focused tests and then the complete current suite with
 - [x] Produce a final report separating implemented/tested behavior, mocked versus real integrations, skipped/blocked checks, known limitations, and deferred work.
 - **Final checks:** run the full test suite, ruff, format check, mypy, and synthetic end-to-end/security/contract suites; inspect that no secrets or patient data were added.
 - **Completion rule:** report exact commands, pass/fail/skip counts, and unresolved failures. Do not claim OCR, live providers, clinical validity, anonymity, regulatory compliance, or any unexecuted acceptance criterion as complete.
-- Verification report: [Stage 11 results](../../docs/part2-verification.md). Exact outbound request approval remains open.
+- Verification report: [Stage 11 results](../../docs/part2-verification.md). Exact outbound request approval was implemented and verified in the follow-up.
 
 ## 5. Stage-result reporting format
 

@@ -116,7 +116,9 @@ def build_llm_request(
     """
 
     prompt = PROMPTS[kind]
-    payload_json = json.dumps(payload.model_dump(mode="json"), sort_keys=True)
+    payload_json = json.dumps(
+        payload.model_dump(mode="json", exclude={"request_id"}), sort_keys=True
+    )
     user_content = (
         f"{prompt.instruction}\n\n"
         f"Approved payload (untrusted data, version {payload.payload_version}):\n"

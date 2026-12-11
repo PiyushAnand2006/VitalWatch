@@ -21,6 +21,10 @@ from tests.unit.llm.conftest import (
 API_KEY = "synthetic-api-key-not-real"
 
 
+async def allow_test_attempt(endpoint: str, body: bytes) -> bool:
+    return bool(endpoint and body)
+
+
 class SleepRecorder:
     def __init__(self) -> None:
         self.delays: list[float] = []
@@ -99,7 +103,7 @@ async def test_nvidia_sends_openai_shape_and_normalizes_response() -> None:
         ]
     )
 
-    response = await nvidia(client).generate(make_request())
+    response = await nvidia(client).generate(make_request(), authorize=allow_test_attempt)
 
     assert client.calls[0]["url"] == "https://integrate.api.nvidia.com/v1/chat/completions"
     assert client.calls[0]["headers"]["Authorization"] == f"Bearer {API_KEY}"
@@ -138,7 +142,7 @@ async def test_google_sends_generate_content_shape_and_normalizes_response() -> 
         ]
     )
 
-    response = await google(client).generate(make_request())
+    response = await google(client).generate(make_request(), authorize=allow_test_attempt)
 
     call = client.calls[0]
     assert call["headers"]["x-goog-api-key"] == API_KEY
@@ -157,14 +161,12 @@ async def test_llama_uses_custom_auth_header_and_openai_format() -> None:
         [
             json_response(
                 200,
-                {
-                    "choices": [{"message": {"content": "Synthetic."}, "finish_reason": "stop"}]
-                },
+                {"choices": [{"message": {"content": "Synthetic."}, "finish_reason": "stop"}]},
             )
         ]
     )
 
-    response = await llama(client).generate(make_request())
+    response = await llama(client).generate(make_request(), authorize=allow_test_attempt)
 
     assert client.calls[0]["headers"]["X-Host-Key"] == f"Token {API_KEY}"
     assert "Authorization" not in client.calls[0]["headers"]
@@ -184,7 +186,7 @@ async def test_malformed_success_bodies_raise_safe_errors(body: dict[str, object
     client = StubClient([json_response(200, body)])
 
     with pytest.raises(LLMProviderError) as raised:
-        await nvidia(client).generate(make_request())
+        await nvidia(client).generate(make_request(), authorize=allow_test_attempt)
 
     assert raised.value.code is LLMErrorCode.MALFORMED_RESPONSE
     assert "synthetic" not in str(raised.value)
@@ -201,7 +203,7 @@ async def test_empty_completion_is_rejected() -> None:
     )
 
     with pytest.raises(LLMProviderError) as raised:
-        await nvidia(client).generate(make_request())
+        await nvidia(client).generate(make_request(), authorize=allow_test_attempt)
 
     assert raised.value.code is LLMErrorCode.EMPTY_RESPONSE
 
@@ -212,7 +214,7 @@ async def test_google_safety_block_is_a_safe_error() -> None:
     )
 
     with pytest.raises(LLMProviderError) as raised:
-        await google(client).generate(make_request())
+        await google(client).generate(make_request(), authorize=allow_test_attempt)
 
     assert raised.value.code is LLMErrorCode.BLOCKED_RESPONSE
     assert raised.value.retryable is False
@@ -230,7 +232,7 @@ async def test_authentication_failure_is_not_retried_or_logged(
 
     with caplog.at_level(logging.WARNING):
         with pytest.raises(LLMProviderError) as raised:
-            await nvidia(client).generate(make_request())
+            await nvidia(client).generate(make_request(), authorize=allow_test_attempt)
 
     assert raised.value.code is LLMErrorCode.AUTHENTICATION_FAILED
     assert raised.value.retryable is False
@@ -251,7 +253,7 @@ async def test_retryable_statuses_are_bounded() -> None:
     provider = nvidia(client, retries=2)
 
     with pytest.raises(LLMProviderError) as raised:
-        await provider.generate(make_request())
+        await provider.generate(make_request(), authorize=allow_test_attempt)
 
     assert raised.value.code is LLMErrorCode.UNAVAILABLE
     assert len(client.calls) == 3
@@ -280,7 +282,7 @@ async def test_timeout_is_retried_then_succeeds() -> None:
         sleep=sleep,
     )
 
-    response = await provider.generate(make_request())
+    response = await provider.generate(make_request(), authorize=allow_test_attempt)
 
     assert response.text == "Recovered."
     assert len(client.calls) == 2
@@ -292,7 +294,15 @@ async def test_exhausted_timeouts_raise_timeout() -> None:
     provider = nvidia(client, retries=1)
 
     with pytest.raises(LLMProviderError) as raised:
-        await provider.generate(make_request())
+        await provider.generate(make_request(), authorize=allow_test_attempt)
 
     assert raised.value.code is LLMErrorCode.TIMEOUT
     assert len(client.calls) == 2
+
+
+async def test_http_adapter_requires_per_attempt_authorization() -> None:
+    client = StubClient([json_response(200, {"choices": [{"message": {"content": "synthetic"}}]})])
+    with pytest.raises(LLMProviderError) as raised:
+        await nvidia(client).generate(make_request())
+    assert raised.value.code is LLMErrorCode.APPROVAL_REQUIRED
+    assert client.calls == []

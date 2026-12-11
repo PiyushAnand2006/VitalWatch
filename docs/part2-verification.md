@@ -18,7 +18,7 @@ source review of the storage, logging, error, and external dispatch boundaries.
 
 | Area | Finding and remaining work |
 | --- | --- |
-| External dispatch | Evidence and destination approvals exist. Exact final HTTP request approval remains open. |
+| External dispatch | The Stage 11 gap was addressed in the follow-up. The HTTP adapter now scans and approves the final serialized body for each attempt, including retries and fallback. Live provider connectivity and operational controls remain unverified. |
 | Storage | `LocalDocumentStorage` confines generated paths and writes plaintext. The sample configuration no longer implies that an application key encrypts those files. Verify service-account ACLs and encrypted volumes, PostgreSQL data and WAL, and backup encryption for each deployment. A filesystem error after database deletion can leave an orphan file. |
 | Logging and errors | Unexpected errors log the exception class and return the safe error envelope. Provider and approval logs use operational metadata. Access logs and external tracing can still record request paths or other sensitive metadata. Configure these at deployment and avoid identifiers in caller-supplied request IDs. |
 | Dependencies | `pip check` found no broken installed requirements. No CVE database scan or reproducible dependency lock was verified. The test run emits dependency deprecation warnings for Starlette/AnyIO, `fitz`, and Sentence Transformers. |
@@ -59,3 +59,24 @@ Ruff lint, formatting on 142 files, Mypy on 91 source files, `pip check`, and
 formatted and the full suite was rerun. These passing checks establish the local
 prototype baseline. The follow-up below records verification of exact outbound request approval.
 
+## Exact outbound request approval follow-up
+
+Built-in HTTP adapters now serialize a request once and send the exact approved
+bytes. Each attempt gets its own approval and consumes it before transmission.
+The approval binds the body, local request ID, provider, endpoint, model and
+purpose, and inherits the evidence approval's deadline. Correlation IDs stay
+out of provider prompts. No new database migration is required.
+
+The focused checks used Presidio and mocked HTTP to verify normal prompt types,
+change detection after approval, replay rejection, scanning and storage failures,
+retries, and fallback with a separately approved destination.
+
+```powershell
+.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider tests/unit/llm tests/unit/privacy/test_dispatch.py
+$env:HF_HUB_OFFLINE='1'
+.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider --basetemp=.stage11-wire-final
+```
+
+The focused command passed 76 tests. The full suite passed 370 tests with zero failures or skips. Provider calls were mocked. Live provider
+configuration, storage encryption and deployment access controls were outside
+this follow-up.

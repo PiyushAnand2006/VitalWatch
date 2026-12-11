@@ -38,9 +38,10 @@ def test_every_prompt_kind_builds_a_normalized_request(kind: PromptKind) -> None
     assert request.messages[1].role == "user"
     assert request.max_output_tokens == 1024
     assert request.temperature == 0.1
-    # The approved payload is embedded verbatim; nothing new is invented.
-    serialized = json.dumps(payload.model_dump(mode="json"), sort_keys=True)
+    # Embed the minimized evidence and keep the correlation ID local.
+    serialized = json.dumps(payload.model_dump(mode="json", exclude={"request_id"}), sort_keys=True)
     assert serialized in request.messages[1].content
+    assert payload.request_id not in request.messages[1].content
 
 
 def test_prompt_roles_have_distinct_instructions_and_one_version() -> None:
@@ -50,9 +51,7 @@ def test_prompt_roles_have_distinct_instructions_and_one_version() -> None:
         definition = PROMPTS[kind]
         assert marker in definition.system
         assert definition.system.startswith("You are a clinical evidence explainer")
-    assert (
-        PROMPTS[PromptKind.REASONING].system != PROMPTS[PromptKind.ADJUDICATION].system
-    )
+    assert PROMPTS[PromptKind.REASONING].system != PROMPTS[PromptKind.ADJUDICATION].system
 
 
 def test_adjudication_prompt_forbids_reintroducing_rejected_claims() -> None:

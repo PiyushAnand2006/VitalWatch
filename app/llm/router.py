@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
-from app.llm.base import LLMProvider
+from app.llm.base import BaseHTTPProvider, LLMProvider
 from app.llm.config import SlotConfig
 from app.llm.errors import LLMProviderError
 from app.privacy.dispatch import ApprovedDispatcher
@@ -144,9 +144,19 @@ class ProviderRouter:
                 approval_id=approval_id,
                 payload=request.payload,
                 destination=destination,
-                transport=lambda payload, bound: self._transport(payload, bound, provider, request),
+                transport=lambda payload, bound: self._transport(
+                    payload, bound, provider, request, approval_id
+                ),
             )
         except LLMProviderError as exc:
+            if exc.code is LLMErrorCode.APPROVAL_REQUIRED:
+                return RoutingResult(
+                    status=RoutingStatus.BLOCKED,
+                    slot=slot,
+                    destination=destination,
+                    dispatch_outcome=DispatchOutcome.BLOCKED_NOT_APPROVED,
+                    error_code=exc.code,
+                )
             logger.warning(
                 "external model call failed provider=%s model=%s code=%s",
                 provider.kind.value,
@@ -191,8 +201,33 @@ class ProviderRouter:
         destination: ExternalDestination,
         provider: LLMProvider,
         request: LLMRequest,
+        approval_id: UUID,
     ) -> LLMResponse:
-        del destination
         if payload != request.payload:
             raise LLMProviderError(LLMErrorCode.APPROVAL_REQUIRED)
-        return await provider.generate(request)
+        if not isinstance(provider, BaseHTTPProvider):
+            return await provider.generate(request)
+        if (provider.kind.value, provider.model, provider.endpoint) != (
+            destination.provider,
+            destination.model,
+            destination.endpoint,
+        ) or request.request_id != payload.request_id:
+            raise LLMProviderError(LLMErrorCode.APPROVAL_REQUIRED)
+
+        async def authorize(endpoint: str, body: bytes) -> bool:
+            if endpoint != destination.endpoint:
+                return False
+            wire_approval = await self._dispatcher.approve_http(
+                evidence_approval_id=approval_id,
+                request_id=request.request_id,
+                destination=destination,
+                body=body,
+            )
+            return wire_approval is not None and await self._dispatcher.consume_http(
+                approval_id=wire_approval,
+                request_id=request.request_id,
+                destination=destination,
+                body=body,
+            )
+
+        return await provider.generate(request, authorize=authorize)

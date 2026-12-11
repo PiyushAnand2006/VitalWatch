@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from abc import ABC, abstractmethod
@@ -69,15 +70,27 @@ class BaseHTTPProvider(ABC):
         self._owns_client = client is None
         self._sleep = sleep
 
-    async def generate(self, request: LLMRequest) -> LLMResponse:
-        """Send a bounded request sequence; failures are normalized and unsent text is safe."""
-
-        await self._rate_limiter.acquire()
+    async def generate(
+        self,
+        request: LLMRequest,
+        *,
+        authorize: Callable[[str, bytes], Awaitable[bool]] | None = None,
+    ) -> LLMResponse:
+        """Authorize the frozen request bytes immediately before each send."""
+        if authorize is None:
+            raise LLMProviderError(LLMErrorCode.APPROVAL_REQUIRED)
+        endpoint = self.endpoint
+        body = json.dumps(
+            self._body(request), ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
         started = time.perf_counter()
         last_error: LLMProviderError | None = None
         for attempt in range(self._max_retries + 1):
+            await self._rate_limiter.acquire()
+            if not await authorize(endpoint, body):
+                raise LLMProviderError(LLMErrorCode.APPROVAL_REQUIRED)
             try:
-                response = await self._post(request)
+                response = await self._post(endpoint, body)
             except LLMProviderError as exc:
                 last_error = exc
                 if not exc.retryable or attempt >= self._max_retries:
@@ -87,8 +100,7 @@ class BaseHTTPProvider(ABC):
             latency_ms = max(0, int((time.perf_counter() - started) * 1000))
             parsed = self._parse(response, request, latency_ms)
             logger.info(
-                "external model call completed provider=%s model=%s latency_ms=%d "
-                "total_tokens=%d",
+                "external model call completed provider=%s model=%s latency_ms=%d total_tokens=%d",
                 self.kind.value,
                 self.model,
                 latency_ms,
@@ -104,13 +116,14 @@ class BaseHTTPProvider(ABC):
             await self._client.aclose()
             self._client = None
 
-    async def _post(self, request: LLMRequest) -> httpx.Response:
+    async def _post(self, endpoint: str, body: bytes) -> httpx.Response:
         client = self._get_client()
         try:
             response = await client.post(
-                self.endpoint,
+                endpoint,
                 headers=self._headers(),
-                json=self._body(request),
+                content=body,
+                follow_redirects=False,
                 timeout=httpx.Timeout(self._timeout_seconds),
             )
         except httpx.TimeoutException as exc:
@@ -148,9 +161,7 @@ class BaseHTTPProvider(ABC):
             raise LLMProviderError(LLMErrorCode.UNAVAILABLE, retryable=True)
         raise LLMProviderError(LLMErrorCode.BAD_REQUEST)
 
-    def _parse(
-        self, response: httpx.Response, request: LLMRequest, latency_ms: int
-    ) -> LLMResponse:
+    def _parse(self, response: httpx.Response, request: LLMRequest, latency_ms: int) -> LLMResponse:
         try:
             data: Any = response.json()
         except ValueError as exc:
@@ -167,9 +178,7 @@ class BaseHTTPProvider(ABC):
     def _backoff_seconds(self, attempt: int, retry_after: float | None) -> float:
         if retry_after is not None:
             return float(min(MAX_BACKOFF_SECONDS, max(0.0, retry_after)))
-        return float(
-            min(MAX_BACKOFF_SECONDS, self._retry_base_delay * float(2**attempt))
-        )
+        return float(min(MAX_BACKOFF_SECONDS, self._retry_base_delay * float(2**attempt)))
 
     @abstractmethod
     def _headers(self) -> dict[str, str]:
@@ -180,9 +189,7 @@ class BaseHTTPProvider(ABC):
         """Convert the normalized request to the host-specific JSON body."""
 
     @abstractmethod
-    def _normalize(
-        self, data: dict[str, Any], request: LLMRequest, latency_ms: int
-    ) -> LLMResponse:
+    def _normalize(self, data: dict[str, Any], request: LLMRequest, latency_ms: int) -> LLMResponse:
         """Normalize a host response or raise a safe malformed-response error."""
 
 
