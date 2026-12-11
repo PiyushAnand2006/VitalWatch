@@ -7,6 +7,7 @@ import logging
 from uuid import UUID
 
 from app.core.config import Settings
+from app.integrations.prediction import EvidencePredictionContextBuilder, PredictionContextBuilder
 from app.llm.config import SlotConfig
 from app.llm.router import ProviderRouter
 from app.orchestration.graph import OrchestrationDependencies, build_orchestration_graph
@@ -14,11 +15,11 @@ from app.privacy.engine import PiiAnalyzer
 from app.privacy.gate import PrivacyGate
 from app.schemas.evidence import EvidencePackage
 from app.schemas.orchestration import OrchestrationResult, OrchestrationStatus
+from app.schemas.prediction import PredictionContext
 from app.schemas.privacy import DispatchPurpose, PrivacyStatus
 from app.schemas.providers import ModelSlot
 
 logger = logging.getLogger(__name__)
-
 
 
 class OrchestrationService:
@@ -31,7 +32,9 @@ class OrchestrationService:
         deps: OrchestrationDependencies,
         slots: dict[str, SlotConfig],
         timeout_seconds: float,
+        prediction_builder: PredictionContextBuilder | None = None,
     ) -> None:
+        self._prediction_builder = prediction_builder or EvidencePredictionContextBuilder()
         self._gate = gate
         self._slots = slots
         self._deps = deps
@@ -44,6 +47,22 @@ class OrchestrationService:
         evidence: EvidencePackage,
         question: str,
         request_id: str,
+        prediction_context: PredictionContext | None = None,
+    ) -> OrchestrationResult:
+        prediction = self._prediction_builder.build(
+            evidence=evidence, prediction=prediction_context
+        )
+        result = await self._run(evidence, question, request_id, prediction)
+        if prediction is None:
+            return result
+        return result.model_copy(update={"prediction_context": prediction})
+
+    async def _run(
+        self,
+        evidence: EvidencePackage,
+        question: str,
+        request_id: str,
+        prediction: PredictionContext | None,
     ) -> OrchestrationResult:
         """Approve every destination, then execute the graph; never fail open."""
 
@@ -96,6 +115,7 @@ class OrchestrationService:
         state: dict[str, object] = {
             "request_id": request_id,
             "evidence": evidence,
+            "prediction_context": prediction,
             "payload": payload,
             "approvals": approvals,
             "calls_made": 0,

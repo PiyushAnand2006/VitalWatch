@@ -21,6 +21,7 @@ from app.privacy.gate import PrivacyGate
 from app.repositories.conversations import ConversationRepository
 from app.repositories.documents import DocumentRepository, PatientGrantRepository
 from app.repositories.embeddings import ChunkEmbeddingRepository
+from app.repositories.predictions import PredictionRepository
 from app.repositories.privacy import PrivacyApprovalRepository
 from app.services.document_processing import DocumentProcessor
 from app.services.document_storage import LocalDocumentStorage
@@ -65,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.audit_service = AuditService(LoggingAuditSink())
     database = get_database_manager(resolved_settings)
     app.state.database = database
+    app.state.predictions = PredictionRepository(database.sessionmaker)
     app.state.conversations = ConversationRepository(database.sessionmaker)
     app.state.patient_grants = PatientGrantRepository(database.sessionmaker)
     app.state.document_repository = DocumentRepository(database.sessionmaker)

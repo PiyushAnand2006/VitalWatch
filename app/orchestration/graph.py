@@ -31,6 +31,7 @@ from app.orchestration.context import (
 )
 from app.orchestration.safety_rules import evaluate_urgent_rules
 from app.orchestration.state import OrchestrationState, SlotCallOutcome
+from app.orchestration.verifiers.prediction import verify_prediction
 from app.orchestration.verifiers.schema import (
     SchemaError,
     parse_adjudication,
@@ -385,8 +386,7 @@ def _independent_reasoning(deps: OrchestrationDependencies) -> NodeFn:
             ]
         )
         outcomes = {
-            slot: _outcome(slot, result)
-            for slot, result in zip(available, results, strict=False)
+            slot: _outcome(slot, result) for slot, result in zip(available, results, strict=False)
         }
         entries = [
             (slot, DispatchPurpose.REASONING, result)
@@ -485,9 +485,7 @@ def _repair_candidates(deps: OrchestrationDependencies) -> NodeFn:
                 except SchemaError:
                     logger.warning("candidate repair for slot=%s stayed malformed", slot)
             still_malformed.append(slot)
-        calls_made, tokens_used, usage = _accumulate(
-            entries, calls_made, tokens_used, usage
-        )
+        calls_made, tokens_used, usage = _accumulate(entries, calls_made, tokens_used, usage)
         updates: dict[str, Any] = {
             "candidates": repaired,
             "malformed_slots": still_malformed,
@@ -925,9 +923,12 @@ def _verify_adjudication(
         verify_claim(claim=claim, candidate=wrapped, context=context, is_fact=False)
         for claim in wrapped.hypotheses
     ]
+    contradictions = candidate_contradictions(wrapped, context)
+    if not verify_prediction(state.get("prediction_context"), adjudication.prediction_context):
+        contradictions.append("prediction_context_mismatch")
     return {
         "adjudication_verdicts": verdicts,
-        "adjudication_contradictions": candidate_contradictions(wrapped, context),
+        "adjudication_contradictions": contradictions,
     }
 
 

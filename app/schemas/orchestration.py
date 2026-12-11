@@ -13,6 +13,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.prediction import PredictionContext
 from app.schemas.privacy import MinimizedConflict
 
 REF_PATTERN = r"^\[[A-Z][A-Z0-9_]*_\d+\]$"
@@ -133,9 +134,7 @@ class CritiqueOutput(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    unsupported_claims: list[UnsupportedClaimNote] = Field(
-        default_factory=list, max_length=32
-    )
+    unsupported_claims: list[UnsupportedClaimNote] = Field(default_factory=list, max_length=32)
     numeric_or_unit_issues: list[str] = Field(default_factory=list, max_length=32)
     temporal_issues: list[str] = Field(default_factory=list, max_length=32)
     missing_citations: list[str] = Field(default_factory=list, max_length=32)
@@ -148,6 +147,7 @@ class AdjudicationCandidate(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    prediction_context: PredictionContext | None = None
     verified_facts: list[CandidateClaim] = Field(default_factory=list, max_length=32)
     hypotheses: list[CandidateClaim] = Field(default_factory=list, max_length=32)
     unresolved_disagreements: list[str] = Field(default_factory=list, max_length=32)
@@ -227,6 +227,7 @@ class OrchestrationResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     status: OrchestrationStatus
+    prediction_context: PredictionContext | None = None
     verified_facts: list[FinalClaim] = Field(default_factory=list, max_length=32)
     hypotheses: list[FinalClaim] = Field(default_factory=list, max_length=32)
     conflicts: list[MinimizedConflict] = Field(default_factory=list, max_length=16)

@@ -70,7 +70,7 @@ def postgres_connection(postgres_uri: str) -> Iterator[psycopg.Connection[tuple[
 
     with psycopg.connect(postgres_uri, autocommit=True) as connection:
         connection.execute(
-            "truncate table conversations, "
+            "truncate table prediction_contexts, patients, conversations, "
             "privacy_approvals, chunk_embeddings, documents, patient_grants"
         )
         yield connection

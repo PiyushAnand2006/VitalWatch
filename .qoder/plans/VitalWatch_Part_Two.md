@@ -191,10 +191,10 @@ After each stage, run its focused tests and then the complete current suite with
 - **Gate:** the independent document-only vertical slice passes with no prediction payload and no SLM/Part 1 imports.
 
 ### Stage 10 — Future Part 1 contract only
-- [ ] Add versioned optional prediction-context Pydantic schemas and a context-builder interface with no prediction implementation.
-- [ ] Store prediction metadata and outputs in PostgreSQL with foreign keys to patient records.
-- [ ] Preserve model/version, generation time, values, units, horizon, threshold, uncertainty, and source observation references as immutable context.
-- [ ] Add deterministic prediction verification to the existing graph without making the payload mandatory.
+- [x] Add versioned optional prediction-context Pydantic schemas and a context-builder interface with no prediction implementation.
+- [x] Store prediction metadata and outputs in PostgreSQL with foreign keys to patient records.
+- [x] Preserve model/version, generation time, values, units, horizon, threshold, uncertainty, and source observation references as immutable context.
+- [x] Add deterministic prediction verification to the existing graph without making the payload mandatory.
 - **Tests:** valid/invalid contract versions, missing optional payload, source references, as-of boundaries, and attempted alteration of every immutable prediction field.
 - **Gate:** document-only tests still pass unchanged and prediction-contract tests pass without any temporal model code.
 

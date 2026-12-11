@@ -57,9 +57,7 @@ class PrivacyApprovalModel(Base):
     """Minimal privacy decision metadata with no raw payload or PII values."""
 
     __tablename__ = "privacy_approvals"
-    __table_args__ = (
-        Index("ix_privacy_approvals_status_created", "status", "created_at"),
-    )
+    __table_args__ = (Index("ix_privacy_approvals_status_created", "status", "created_at"),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     request_id: Mapped[str] = mapped_column(String(128), index=True)
@@ -79,12 +77,8 @@ class PrivacyApprovalModel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
-    expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    consumed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ChunkEmbeddingModel(Base):
@@ -134,3 +128,21 @@ class ConversationModel(Base):
     patient_id: Mapped[str] = mapped_column(String(128), index=True)
     topics: Mapped[list[str]] = mapped_column(JSON)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class PatientModel(Base):
+    """Local patient identity for prediction provenance."""
+
+    __tablename__ = "patients"
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+
+
+class PredictionContextModel(Base):
+    """Append-only prediction metadata and output snapshot."""
+
+    __tablename__ = "prediction_contexts"
+    __table_args__ = (Index("ix_prediction_patient_generated", "patient_id", "generated_at"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    patient_id: Mapped[str] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"))
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    payload: Mapped[dict[str, object]] = mapped_column(JSON)

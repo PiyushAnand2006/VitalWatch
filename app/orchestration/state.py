@@ -20,6 +20,7 @@ from app.schemas.orchestration import (
     ProviderUse,
     ReasoningCandidate,
 )
+from app.schemas.prediction import PredictionContext
 from app.schemas.privacy import PreparedPayload
 
 
@@ -40,6 +41,7 @@ class OrchestrationState(TypedDict, total=False):
 
     # Verified context
     request_id: str
+    prediction_context: PredictionContext | None
     evidence: EvidencePackage
     payload: PreparedPayload
     verification_context: VerificationContext

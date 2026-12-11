@@ -209,3 +209,26 @@ medical facts. Explicitly name a new topic or begin a new conversation when chan
 Stage 10 prediction contracts and Part 1 remain deferred. No live provider keys are
 required by the tests.
 
+
+## Stage 10 prediction context contract
+
+Migration `0006_prediction_context` adds a local patient registry and immutable
+prediction snapshots. It seeds patient IDs from existing grants and documents without
+changing authorization. A trusted ingestion job must register new patient IDs before
+writing snapshots. Registering an ID does not grant access. The repository filters
+reads by snapshot ID, authorized patient ID, and a timezone-aware `as_of` cutoff.
+Downgrading this migration removes the new registry and snapshots. Export snapshots
+before downgrading if they must be retained.
+
+A future Part 1 caller can supply a `PredictionContext` to `OrchestrationService.run`
+after authorizing the patient. Version `1.0` requires model identity, generation time,
+and an immutable tuple of predictions. Each prediction preserves exact decimal values,
+unit, horizon, optional threshold and uncertainty, and its source observation IDs.
+The default context builder checks those IDs against the authorized evidence and rejects
+observations or source documents available only after prediction generation.
+
+Prediction values remain local and appear separately from verified document facts.
+The graph rejects an adjudication that introduces or alters structured prediction context.
+The document API continues to operate without prediction input. There is no prediction
+engine or public prediction ingestion endpoint in this stage.
+
