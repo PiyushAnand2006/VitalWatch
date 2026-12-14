@@ -1,4 +1,32 @@
-# VitalWatch Part 2
+# VitalWatch
+
+VitalWatch is a research prototype for studying ICU vital signs and answering questions about patient documents. The prediction notebooks run offline. The FastAPI backend handles document retrieval and evidence verification independently.
+
+Start with the [model training guide](ml/README.md#start-locally), [statistical report](ml/README.md) or [backend requirements](#requirements).
+
+## Part 1 · Temporal prediction
+
+The December 2026 run used 1,552,210 hourly records from 40,336 PhysioNet ICU stays. We split patients into training (70%), validation (15%) and test (15%) groups before fitting the models. The notebooks use current and past measurements to predict whether the first positive dataset flag will occur in the next six hours.
+
+### Held-out results
+
+Only 1.10% of the 194,346 eligible test hours were positive. The table shows why accuracy alone can obscure missed events. Detection required an alert within the six-hour window for a patient with a positive flag.
+
+| Decision policy | Hourly accuracy | Positive patients detected | Positive hours detected |
+| --- | ---: | ---: | ---: |
+| GRU with patient baselines (default) | 97.240% | 89 of 377 | 391 of 2,144 |
+| Timing-aware GRU tuned for accuracy | 98.894% | 2 of 377 | 5 of 2,144 |
+| Always negative | 98.897% | 0 of 377 | 0 of 2,144 |
+
+The default GRU achieved **0.791 AUROC** and **5.59% average precision**. It missed every positive hour in stays with at most 24 eligible hours. Lead time is measured against the dataset flag, which PhysioNet already shifts earlier than its reference onset. These results do not establish clinical readiness.
+
+In a separate six-hour forecasting task, ridge regression reduced mean absolute error for all six vital signs compared with carrying the last reading forward.
+
+### Reproduce the run
+
+Follow the [setup instructions](ml/README.md#start-locally) and run notebooks 01 through 05 in order. They prepare the data, train tabular and recurrent classifiers, forecast individual vitals, and evaluate the frozen models. Notebook 05 writes trained models, scalers, thresholds and aggregate reports to `models/temporal/vitalwatch_v1.zip`. Data and model files stay local and are excluded from Git.
+
+## Part 2 · Document backend
 
 Privacy-first document RAG and verified-explanation backend. This repository is being implemented incrementally from `docs_pdf/VitalWatch_master_prompt_updated.md`.
 
@@ -212,8 +240,7 @@ when new context is created. For idle installations, schedule
 maintenance tooling. Follow-ups always retrieve evidence again; context never supplies
 medical facts. Explicitly name a new topic or begin a new conversation when changing subjects.
 
-Stage 10 prediction contracts and Part 1 remain deferred. No live provider keys are
-required by the tests.
+The tests run without live provider keys.
 
 ## Stage 10 prediction context contract
 
@@ -234,8 +261,8 @@ observations or source documents available only after prediction generation.
 
 Prediction values remain local and appear separately from verified document facts.
 The graph rejects an adjudication that introduces or alters structured prediction context.
-The document API continues to operate without prediction input. There is no prediction
-engine or public prediction ingestion endpoint in this stage.
+The document API operates without prediction input. It does not load the offline
+models or expose a public prediction ingestion endpoint.
 
 ## Operations and retention
 

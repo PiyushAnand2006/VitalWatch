@@ -47,6 +47,7 @@ __pycache__/
 /tests/.artifacts/
 .mypy_cache/
 .ruff_cache/
+.ipynb_checkpoints/
 
 # Test and build artifacts — keep ignored (generated on the new system)
 .coverage
