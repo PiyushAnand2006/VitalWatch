@@ -10,7 +10,11 @@ from sklearn.metrics import (
     precision_score,
     roc_auc_score,
 )
-from temporal import VITALS
+
+if __package__:
+    from .temporal import VITALS
+else:
+    from temporal import VITALS
 
 
 def rule_score(rows, limits):

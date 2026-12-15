@@ -29,6 +29,7 @@ from app.services.embeddings import LocalEmbeddingService
 from app.services.evidence import EvidenceCompiler
 from app.services.extraction import DocumentExtractor
 from app.services.indexing import DocumentIndexer
+from app.services.replay import ReplayService
 from app.services.retrieval import RetrievalService
 
 
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved_settings
+    app.state.replay = ReplayService(resolved_settings.replay_model_directory)
     app.state.audit_service = AuditService(LoggingAuditSink())
     database = get_database_manager(resolved_settings)
     app.state.database = database

@@ -44,6 +44,44 @@ Migrations: `0001_enable_pgvector` enables the `vector` extension, `0002_grants_
 python -c "import asyncio; asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy()); import uvicorn; uvicorn.run('app.main:app')"
 ```
 
+## Synthetic replay
+
+Install `python -m pip install -e ".[replay]"` in the backend environment. Use the same package versions as the training archive when loading serialized models. Only load files you trust. Set `REPLAY_MODEL_DIRECTORY` to the directory containing `schema.json`, `settings.json`, the selected recurrent checkpoint and scaler, `references.joblib` and `forecasts.joblib`. The default is `models/temporal/v1/`. The terminal demo also accepts `python -m app.cli replay --model-directory PATH`.
+
+The first authenticated replay request loads the bundle on a worker thread. Six deterministic synthetic stays cover stable readings, gradual deterioration, recovery, abrupt changes, missing values and fluctuations. The service scores them once using backward-looking features and a forward-only GRU. The first 48 hours initialize each patient's history. The clock releases hours 49–72, starting paused at 49. No sensor, database, real patient identifiers, labels, or external providers are involved. Missing or incompatible artifacts produce HTTP 503 for replay while the document service remains available.
+
+### Controls
+
+Use the existing bearer JWT for HTTP requests. Each authenticated subject gets one independent clock. Tabs with the same subject share controls. Use one API worker. Sessions are held in memory and expire after an hour of inactivity or when the server restarts.
+
+| Method | Path | Result |
+| --- | --- | --- |
+| GET | `/api/v1/replay/patients` | Current snapshot, sorted by descending score |
+| GET | `/api/v1/replay/patients/S05/history` | Released readings for S05, oldest first. Valid IDs are S01 through S06 |
+| POST | `/api/v1/replay/start` | Start or resume, initially three seconds per hour |
+| POST | `/api/v1/replay/pause` | Freeze the current hour |
+| POST | `/api/v1/replay/step` | Advance one hour and pause |
+| POST | `/api/v1/replay/speed` | Set the interval with JSON `{"seconds_per_hour": 1.5}` from 0.25 to 60 seconds |
+| POST | `/api/v1/replay/reset` | Return to hour 49 with a new session ID and the current speed |
+
+All controls return a full snapshot. After hour 72 the status is `completed`. Start and step return HTTP 409 until reset.
+
+### WebSocket protocol
+
+Connect to `/api/v1/ws/replay` using WSS outside local development. Within five seconds send the raw JWT as the first text message without a Bearer prefix. Keep the token out of URLs. The socket then sends the current snapshot and subsequent changes. Send control commands over HTTP. Invalid or expired credentials close the socket with 4401, model unavailability with 1013, and additional client messages with 1008.
+
+Each snapshot includes `session_id`, `sequence`, `status`, `hour`, `end_hour`, `seconds_per_hour`, `prediction` metadata and `patients`. Display `data_origin=synthetic` throughout the session. Use the model's units and six-hour forecast horizon. Each patient entry includes the following fields.
+
+- `vitals` preserves missing measurements as JSON null. Show gaps in charts.
+- `forecast` contains the six numeric forecasts for the current hour plus six hours.
+- `score` and `score_change` are the model score and change from the previous hour. Neither is a diagnosis.
+- `alert` applies the saved two-hour cutoff. `rule_alert` uses the fixed two-vital rule for two consecutive hours.
+- `description` summarizes measured changes and missing readings. It makes no causal attribution.
+
+Replace the board on every snapshot. Key chart points by patient and hour because speed and pause events can repeat the current hour. On a new session ID, clear old points. On reconnect or a gap in sequence numbers, fetch the selected patient's released history. The clock continues while disconnected. Future observations are never part of a snapshot or history response.
+
+Run `python -m pytest tests/unit/services/test_replay.py` to check the API and replay clock. With the v1 bundle present, the suite also compares truncated patient histories with the matching outputs from full synthetic stays.
+
 ## API reference
 
 With documentation enabled, Swagger UI is available at `http://127.0.0.1:8000/docs`.

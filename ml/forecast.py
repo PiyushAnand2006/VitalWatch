@@ -2,17 +2,25 @@
 
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-from temporal import DATA, HORIZON, KEYS, VITALS
+
+if __package__:
+    from .temporal import DATA, HORIZON, KEYS, VITALS
+else:
+    from temporal import DATA, HORIZON, KEYS, VITALS
+
+FORECAST_COLUMNS = VITALS + [v + s for v in VITALS for s in ("_mean_6h", "_rate", "_elapsed")]
+
+
+def forecast_inputs(rows):
+    x = rows[FORECAST_COLUMNS].copy()
+    x[VITALS] = rows.groupby("patient_id")[VITALS].ffill()
+    return x
 
 
 def forecast_data(split):
-    columns = VITALS + [v + s for v in VITALS for s in ("_mean_6h", "_rate", "_elapsed")]
-    rows = pd.read_parquet(DATA / f"{split}.parquet", columns=KEYS + columns)
-    group = rows.groupby("patient_id")[VITALS]
-    future = group.shift(-HORIZON)
-    x = rows[columns].copy()
-    x[VITALS] = group.ffill()
-    return x, future
+    rows = pd.read_parquet(DATA / f"{split}.parquet", columns=KEYS + FORECAST_COLUMNS)
+    future = rows.groupby("patient_id")[VITALS].shift(-HORIZON)
+    return forecast_inputs(rows), future
 
 
 def forecast_metrics(vital, actual, last, predicted):

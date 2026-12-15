@@ -30,6 +30,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+replay = [
+    "websockets>=13",
+    "pyarrow>=16",
+    "pandas>=2.2,<4",
+    "numpy>=1.26,<3",
+    "scikit-learn>=1.6,<2",
+    "joblib>=1.4",
+    "torch>=2.6,<3",
+]
 dev = [
     "mypy>=1.14.0",
     "pgserver>=0.1.4",
@@ -39,7 +48,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["app*", "ml"]
 
 [tool.pytest.ini_options]
 minversion = "8.3"
@@ -75,6 +84,7 @@ module = [
     "huggingface_hub",
     "sentence_transformers",
     "torch",
+    "ml.*",
 ]
 follow_imports = "skip"
 ignore_missing_imports = true

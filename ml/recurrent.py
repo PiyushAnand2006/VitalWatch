@@ -2,10 +2,14 @@
 
 import numpy as np
 import torch
-from temporal import VITALS
 from torch import nn
 from torch.nn.utils.rnn import pad_sequence
 from torch.utils.data import DataLoader
+
+if __package__:
+    from .temporal import VITALS
+else:
+    from temporal import VITALS
 
 timing = [v + suffix for suffix in ("_missing", "_elapsed") for v in VITALS]
 VARIANTS = {

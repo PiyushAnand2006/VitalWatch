@@ -13,6 +13,8 @@ from app.schemas.embeddings import DEFAULT_EMBEDDING_MODEL_NAME
 from app.schemas.orchestration import UrgentRule
 from app.schemas.providers import ProviderKind
 
+DEFAULT_REPLAY_DIRECTORY = Path("models/temporal/v1")
+
 
 class AppEnvironment(StrEnum):
     """Supported deployment environments."""
@@ -50,6 +52,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/vitalwatch"
     document_storage_directory: Path = Path("./data/documents")
+    replay_model_directory: Path = DEFAULT_REPLAY_DIRECTORY
     document_storage_encryption_key: SecretStr | None = None
     upload_max_mb: int = Field(default=20, ge=1, le=100)
     upload_max_pages: int = Field(default=200, ge=1, le=1000)

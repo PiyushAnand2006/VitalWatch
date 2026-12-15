@@ -1,10 +1,12 @@
 # VitalWatch
 
-VitalWatch is a research prototype for forecasting ICU vital signs, evaluating early warnings, and answering questions about patient documents. The forecasting models run offline. The FastAPI service retrieves evidence from authorized documents and links observations to their sources.
+VitalWatch is a research prototype for forecasting ICU vital signs, evaluating early warnings, and answering questions about patient documents. FastAPI streams synthetic patient timelines scored by locally trained models. A separate document service retrieves authorized evidence and links observations to their sources.
 
-[Benchmarks](#model-benchmarks) · [Run the notebooks](#run-the-notebooks) · [Start the API](#start-the-api) · [Backend guide](docs/backend.md) · [Verification report](docs/part2-verification.md)
+[Synthetic replay](#synthetic-replay) · [Benchmarks](#model-benchmarks) · [Run the notebooks](#run-the-notebooks) · [Start the API](#start-the-api) · [Backend guide](docs/backend.md)
 
 > **Research use only.** The models have been evaluated retrospectively. They have not been validated for patient care. Use synthetic documents when testing the API.
+
+**Frontend handoff** · [Design guide and acceptance checklist](design.md) · [Copy-ready implementation prompt](docs/frontend-prompt.md)
 
 ## How VitalWatch works
 
@@ -15,7 +17,20 @@ VitalWatch is a research prototype for forecasting ICU vital signs, evaluating e
 | [Document API](docs/backend.md) | Authorized PDF, DOCX, text or image files | Patient-scoped retrieval, cited observations and verification results |
 | [Language-model experiment](finetune/finetuning_report.md) | Report text | Structured evidence extracted by a fine-tuned language model |
 
-The API can accept an authorized prediction snapshot internally. It does not run the forecasting notebooks or expose a public prediction endpoint. The language-model experiment is separate from the default document pipeline.
+The document API accepts authorized prediction snapshots internally. Synthetic replay is isolated from document queries, patient records and external language models.
+
+## Synthetic replay
+
+Run the six-patient ICU simulation in a terminal from the repository root. Use Python 3.12 and the trusted v1 model bundle from the [training notebooks](#run-the-notebooks). Extract it into `models/temporal/v1/` if the trained files are not already there.
+
+```powershell
+python -m pip install -e ".[replay]"
+python -m app.cli replay
+```
+
+The terminal demo advances one simulated hour per second and needs no database, patient records or API credentials. It shows 24 hours after 48 hours of synthetic history. The review flag requires two consecutive scores at or above the saved cutoff.
+
+For a dashboard client, [start the API](#start-the-api) with one worker and follow the [replay API guide](docs/backend.md#synthetic-replay). The WebSocket streams scores, vital signs, forecasts and plain-language changes. No frontend or sensor connection is required.
 
 ## Model benchmarks
 
