@@ -119,11 +119,22 @@ def test_socket_ticks_and_reconnects(demo):
         assert demo.post(BASE + "/reset").json() == socket.receive_json()
 
 
-@pytest.mark.skipif(
-    not Path("models/temporal/v1/settings.json").exists(),
-    reason="Requires the locally trained replay bundle",
-)
+def test_bundled_replay_files():
+    directory = Path("models/temporal/v1")
+    selected = json.loads((directory / "settings.json").read_text())["selected"]
+    for name in (
+        "schema.json",
+        "forecasts.joblib",
+        "references.joblib",
+        f"{selected}.pt",
+        f"{selected}_scaler.joblib",
+    ):
+        assert (directory / name).is_file(), name
+
+
 def test_local_models_are_causal(client):
+    pytest.importorskip("pyarrow", reason="Install the replay extra to load v1 reference data")
+    pytest.importorskip("pandas", reason="Install the replay extra for temporal features")
     from ml.replay import HOURS, WARMUP, score_stays, synthetic_stays
 
     client.headers["Authorization"] = "Bearer " + token()

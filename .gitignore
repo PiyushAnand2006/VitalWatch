@@ -59,6 +59,7 @@ dist/
 
 # Private runtime data and local model caches
 data/
+# The reviewed v1 replay files are tracked explicitly. Ignore new model outputs.
 models/
 .cache/
 *.log

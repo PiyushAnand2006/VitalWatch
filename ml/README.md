@@ -2,6 +2,8 @@
 
 These notebooks cover Part 1 of the project. They run separately from the FastAPI app and the language-model work in `finetune/`. No database or API keys are needed.
 
+For simulation only, follow the [replay quickstart](../README.md#synthetic-replay). A standard clone includes the [v1 models and configuration](../models/temporal/v1/). Before training a new version, change `VERSION` in `temporal.py` to avoid overwriting tracked files.
+
 ## Statistical report · v1 · 14 December 2026
 
 All five notebooks ran locally on CPU. The two PhysioNet files contained 1,552,210 hourly records across 40,336 patients. We stratified by source and ever-positive status with seed 42, assigning 28,235 patients to training, 6,050 to validation and 6,051 to test. Each patient appears in only one partition.

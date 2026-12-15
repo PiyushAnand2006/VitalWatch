@@ -21,11 +21,14 @@ The document API accepts authorized prediction snapshots internally. Synthetic r
 
 ## Synthetic replay
 
-Run the six-patient ICU simulation in a terminal from the repository root. Use Python 3.12 and the trusted v1 model bundle from the [training notebooks](#run-the-notebooks). Extract it into `models/temporal/v1/` if the trained files are not already there.
+The [trained v1 models](models/temporal/v1/) are included in a normal clone. Run the six-patient ICU simulation with Python 3.12 from PowerShell. No ZIP download, Git LFS or retraining is required.
 
 ```powershell
-python -m pip install -e ".[replay]"
-python -m app.cli replay
+git clone https://github.com/PiyushAnand2006/VitalWatch.git
+cd VitalWatch
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[replay]"
+.\.venv\Scripts\python.exe -m app.cli replay
 ```
 
 The terminal demo advances one simulated hour per second and needs no database, patient records or API credentials. It shows 24 hours after 48 hours of synthetic history. The review flag requires two consecutive scores at or above the saved cutoff.
@@ -105,7 +108,7 @@ The [training guide](ml/README.md#start-locally) describes the Python environmen
 | 04 | [Forecast vital signs](ml/04_forecast_vitals.ipynb) | Fit six ridge regressions and compare them with persistence |
 | 05 | [Evaluate and export](ml/05_evaluate_export.ipynb) | Freeze thresholds, evaluate held-out patients and package the results |
 
-For the complete benchmark, run all five notebooks in order. Notebook 05 writes `models/temporal/vitalwatch_v1.zip` with weights, scalers, feature definitions, thresholds and aggregate reports. The repository excludes patient records, row-level predictions and trained artifacts. Change the run version before starting a new experiment to preserve prior outputs.
+For the complete benchmark, run all five notebooks in order. Notebook 05 creates a local ZIP with weights, scalers, feature definitions, thresholds and aggregate reports. The repository includes the v1 model files and excludes patient records, row-level predictions and ZIP exports. Change the run version before training to preserve the bundled models.
 
 ## Start the API
 

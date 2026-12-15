@@ -9,6 +9,8 @@ Read design.md at the repository root first. Use its acceptance walkthrough as t
 
 Use React, TypeScript, Vite and Apache ECharts in frontend/ unless a compatible client already exists. Reuse existing conventions. Keep dependencies small, commit a lockfile, document the Node version and add scripts for development, type checking, linting, tests and production builds. Use Vite's same-origin /api proxy including WebSocket upgrades. Never put signing secrets, provider keys, model weights or patient datasets in the frontend.
 
+Use the trained files already tracked in models/temporal/v1/ for the backend replay. Verify the checkout with python -m app.cli replay after installing the replay extra. No model ZIP or training dataset is needed.
+
 Build in this order.
 
 1. Establish typed HTTP and WebSocket clients. Support masked, in-memory entry of a short-lived development JWT, logout and expiry. Send the Bearer header for REST. Send the raw JWT as the first text frame within five seconds of opening /api/v1/ws/replay. Do not put a token in the URL. The server validates tokens and has no login route. Keep authentication and privacy checks intact.

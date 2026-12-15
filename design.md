@@ -108,7 +108,7 @@ Keep this view independent of replay. The server has no patient-directory or log
 ## Developer setup
 
 1. Follow [backend setup](README.md#start-the-api). Install `python -m pip install -e ".[dev,replay]"` in the backend environment. Run from the repository root with one Uvicorn worker. Replay needs a valid application secret and trusted model files. The document workflow additionally needs PostgreSQL, migrations and grants.
-2. Obtain the trusted `vitalwatch_v1.zip` privately from the project owner or reproduce it using [the notebooks](ml/README.md#start-locally). Extract directly into `models/temporal/v1/` so `settings.json` sits at that level. For the original handoff archive, verify SHA-256 `DCB6E9AFAAC7FE789CD54FA24E827D36898FB704E6D22880BDEF6FEE5FD90601`. Retraining will produce a different archive. Never commit model files or patient data.
+2. Use the [v1 model files](models/temporal/v1/) included in the clone. No separate ZIP is needed. Keep these files on the server. Never copy them into the frontend or commit patient data.
 3. Verify the bundle with `python -m app.cli replay`. This terminal command runs independently of the HTTP server. It does not authenticate a browser.
 4. Use a short-lived JWT from the local backend operator matching [the server's token contract](app/core/auth.py). For local development provide a masked token entry and a disconnect action. Keep tokens in memory only. Never put tokens in URLs, logs, browser storage, screenshots or committed files. Keep signing secrets and provider keys on the server.
 5. Proxy `/api` to `http://127.0.0.1:8000` in Vite with WebSocket upgrades enabled. Preserve the path prefix. Use same-origin deployment. Keep model files, raw records and backend secrets outside the frontend build.

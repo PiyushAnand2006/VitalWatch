@@ -1,0 +1,28 @@
+{
+  "selected": "gru_baseline",
+  "accuracy_policy": {
+    "model": "gru_mask_time",
+    "threshold": 0.3433300852775574
+  },
+  "thresholds": {
+    "prevalence": 0.01086294304597891,
+    "rule": 2,
+    "current": 0.019349614158272747,
+    "logistic": 0.028644157573580745,
+    "xgboost": 0.03725290298461915,
+    "lstm": 0.06641013920307161,
+    "gru": 0.07025840878486635,
+    "gru_mask_time": 0.06968420743942262,
+    "gru_baseline": 0.08132416009902955
+  },
+  "alert_consecutive_hours": 2,
+  "validation_false_alert_hours_per_day_budget": 0.5,
+  "sequence_models": [
+    "lstm",
+    "gru",
+    "gru_mask_time",
+    "gru_baseline"
+  ],
+  "selection": "hourly validation AP, favor logistic within 0.005",
+  "limitations": "Retrospective research only. Scores and cutoffs lack clinical validation."
+}

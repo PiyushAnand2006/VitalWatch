@@ -46,7 +46,11 @@ python -c "import asyncio; asyncio.set_event_loop_policy(asyncio.WindowsSelector
 
 ## Synthetic replay
 
-Install `python -m pip install -e ".[replay]"` in the backend environment. Use the same package versions as the training archive when loading serialized models. Only load files you trust. Set `REPLAY_MODEL_DIRECTORY` to the directory containing `schema.json`, `settings.json`, the selected recurrent checkpoint and scaler, `references.joblib` and `forecasts.joblib`. The default is `models/temporal/v1/`. The terminal demo also accepts `python -m app.cli replay --model-directory PATH`.
+Install `python -m pip install -e ".[replay]"` in the backend environment. The [v1 model directory](../models/temporal/v1/) ships with the repository. Run from the repository root. Only load serialized files from a trusted source.
+
+The v1 replay was tested with Python 3.12, NumPy 2.4.6, pandas 3.1.1, scikit-learn 1.9.1, joblib 1.6.0, PyArrow 26.0.1 and PyTorch 2.15.0. The optional XGBoost comparison used XGBoost 3.4.1. The default simulation does not load it.
+
+To override the default, set `REPLAY_MODEL_DIRECTORY` to the directory containing `schema.json`, `settings.json`, the selected recurrent checkpoint and scaler, `references.joblib` and `forecasts.joblib`. The terminal demo accepts `python -m app.cli replay --model-directory PATH`.
 
 The first authenticated replay request loads the bundle on a worker thread. Six deterministic synthetic stays cover stable readings, gradual deterioration, recovery, abrupt changes, missing values and fluctuations. The service scores them once using backward-looking features and a forward-only GRU. The first 48 hours initialize each patient's history. The clock releases hours 49–72, starting paused at 49. No sensor, database, real patient identifiers, labels, or external providers are involved. Missing or incompatible artifacts produce HTTP 503 for replay while the document service remains available.
 
