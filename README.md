@@ -151,3 +151,12 @@ All routes below use the `/api/v1` prefix. Patient routes require a bearer token
 External model calls are disabled by default. The service extracts and indexes documents locally, checks patient access, and records evidence provenance. If external calls are enabled, the privacy gate requires a destination-specific, single-use approval. Local document storage writes plaintext files, so restrict access and use encrypted storage.
 
 The [backend guide](docs/backend.md) covers query filters, conversation retention, prediction snapshots, index maintenance and test commands. The [verification report](docs/part2-verification.md) documents tested behavior and remaining deployment constraints.
+
+## Frontend
+
+Frontend source is in rontend/ (React, TypeScript, Vite, Apache ECharts). Requires Node.js 20+. Start the API using the instructions above, then in a second PowerShell window run cd frontend, 
+pm install, 
+pm run dev. Open the Vite URL and enter a short-lived JWT issued by a local operator; the API has no login endpoint. Vite proxies /api and WebSocket traffic to http://127.0.0.1:8000. Run 
+pm run typecheck, 
+pm run lint, and 
+pm run build. Documents require database migrations, configured storage/OCR and an explicit patient grant. Replay remains independent of document infrastructure. The browser keeps the token in memory only. See design.md for replay behavior and limitations.

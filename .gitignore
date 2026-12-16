@@ -67,3 +67,9 @@ models/
 .stage9*/
 .stage10-*/
 .stage11-*/
+
+# Node dependencies
+node_modules/
+
+# TypeScript build cache
+*.tsbuildinfo
