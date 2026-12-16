@@ -127,7 +127,7 @@ Save the generated secret as `APP_SECRET_KEY` in `.env` and set `DATABASE_URL` t
 
 ```powershell
 python -m alembic upgrade head
-python -c "import asyncio; asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy()); import uvicorn; uvicorn.run('app.main:app')"
+python -m app.run
 ```
 
 Check [readiness](http://127.0.0.1:8000/api/v1/ready) and open [Swagger UI](http://127.0.0.1:8000/docs) when `API_DOCS_ENABLED=true`. The first use of the local embedding model may download its weights.
@@ -154,9 +154,24 @@ The [backend guide](docs/backend.md) covers query filters, conversation retentio
 
 ## Frontend
 
-Frontend source is in rontend/ (React, TypeScript, Vite, Apache ECharts). Requires Node.js 20+. Start the API using the instructions above, then in a second PowerShell window run cd frontend, 
-pm install, 
-pm run dev. Open the Vite URL and enter a short-lived JWT issued by a local operator; the API has no login endpoint. Vite proxies /api and WebSocket traffic to http://127.0.0.1:8000. Run 
-pm run typecheck, 
-pm run lint, and 
-pm run build. Documents require database migrations, configured storage/OCR and an explicit patient grant. Replay remains independent of document infrastructure. The browser keeps the token in memory only. See design.md for replay behavior and limitations.
+The frontend in `frontend/` uses React, TypeScript, Vite and Apache ECharts. Use Node.js 20 or newer. From the repository root, start the backend in a first PowerShell window:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.run
+```
+
+In a second PowerShell window:
+
+```powershell
+Set-Location .\frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+Open `http://localhost:5173`. Enter a short-lived HS256 JWT issued by the local operator; the API has no login endpoint or token-issuance route. The browser keeps the token in React memory only. Do not put tokens in URLs, browser storage, source files or screenshots. Vite proxies `/api` and WebSocket traffic to `http://127.0.0.1:8000`.
+
+Run frontend checks from `frontend/` with `npm.cmd run typecheck`, `npm.cmd run lint`, and `npm.cmd run build`. Documents require completed database migrations, storage/OCR dependencies and an explicit server-side patient grant. See `design.md` for replay behavior and limitations.
+
+### Local evidence and reasoning availability
+
+With `PRIVACY_LOCAL_ONLY=true` and `EXTERNAL_LLM_ENABLED=false`, document upload, local extraction/OCR, embeddings, pgvector retrieval and source evidence work without a reasoning provider. The question endpoint intentionally returns `external_unavailable` when reasoning/adjudicator slots are absent; it does not invent an answer or citations. Local retrieval remains available with source document/page provenance. Verified generated explanations require an explicitly configured provider slot and a fresh destination-bound privacy approval for each dispatch. Do not change the privacy flags just to make the answer UI appear complete. Provider families and slot variables are documented in `.env.example` and `docs/backend.md`.

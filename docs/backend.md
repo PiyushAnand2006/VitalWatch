@@ -41,7 +41,7 @@ Migrations: `0001_enable_pgvector` enables the `vector` extension, `0002_grants_
 `psycopg` cannot run async work on the default Windows `ProactorEventLoop`; the default policy raises `InterfaceError`. The test suite selects `WindowsSelectorEventLoopPolicy` automatically. Start the API locally with the selector loop:
 
 ```powershell
-python -c "import asyncio; asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy()); import uvicorn; uvicorn.run('app.main:app')"
+python -m app.run
 ```
 
 ## Synthetic replay
@@ -124,6 +124,19 @@ The service limits retrieval to `RETRIEVAL_TOP_K` results. Document listing uses
 When no observation supports an answer, the API returns `insufficient_evidence` without
 calling a provider. Responses record provider failures in `provider_usage`. If the remaining
 providers cannot verify an answer, the API abstains and returns the local evidence.
+
+With the default `PRIVACY_LOCAL_ONLY=true` and `EXTERNAL_LLM_ENABLED=false`, no provider
+dispatch can occur. `/retrieve` remains usable and returns locally retrieved evidence with
+document/page provenance. `/query` returns the typed `external_unavailable` result when
+reasoning/adjudicator slots are absent; this is an intentional abstention, not an answer.
+The supported provider families are `nvidia`, `google`, and OpenAI-compatible `llama`.
+Slots use `LLM_REASONER_A/B/C_PROVIDER` plus matching `_MODEL`, and
+`LLM_ADJUDICATOR_PROVIDER` plus `_MODEL`. A Llama-compatible server also needs
+`LLAMA_BASE_URL`; NVIDIA and Google need their respective API keys. Every external dispatch
+still requires `EXTERNAL_LLM_ENABLED=true`, `PRIVACY_LOCAL_ONLY=false`, and a fresh privacy
+approval bound to its exact destination. A local OpenAI-compatible server is supported
+through the `llama` adapter, but it must be installed and run by the operator; it is not
+bundled with VitalWatch.
 
 A query returns a `conversation_id`. Supply it on a subsequent query to reuse the
 most recent explicit lab topics for an otherwise ambiguous follow-up. Only canonical lab names
@@ -222,7 +235,7 @@ Settings are loaded from environment variables and `.env` using Pydantic v2 sett
 
 Logging redaction covers common secret, bearer-token, email, and identifier patterns, including rendered exception tracebacks. It is defense in depth, not proof of anonymization: application code must still avoid logging PHI, raw prompts, completions, document contents, or credentials.
 
-The application audit interface accepts only structured metadata and emits allow-listed fields to the log. Durable patient-scoped audit persistence is not implemented.
+The application audit interface accepts only structured metadata and emits allow-listed fields to the log. Durable patient-scoped audit persistence is not implemented. The existing `privacy_approvals` table is separate and stores dispatch-approval metadata only; it is not a general access audit log. Adding a durable access log requires an explicit retention policy, access controls, and a decision about pseudonymizing actor/resource references. Do not treat console logs or privacy approval rows as a complete durable audit trail.
 
 ## Operations and retention
 

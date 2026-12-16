@@ -1,8 +1,10 @@
 """Readiness checks for configuration, private storage, database, and embeddings."""
 
 import asyncio
+import logging
 import os
 from pathlib import Path
+from traceback import extract_tb
 from typing import Protocol
 
 from sqlalchemy import text
@@ -13,6 +15,7 @@ from app.schemas.embeddings import EmbeddingModelInfo
 from app.schemas.health import ReadinessCheck
 
 _DATABASE_TIMEOUT_SECONDS = 2.0
+logger = logging.getLogger(__name__)
 
 
 class ReadinessDatabase(Protocol):
@@ -78,7 +81,25 @@ class ReadinessService:
             async with asyncio.timeout(_DATABASE_TIMEOUT_SECONDS):
                 async with self._database.engine.connect() as connection:
                     await connection.execute(text("SELECT 1"))
-        except Exception:
+        except Exception as error:
+            # Keep diagnostics useful without recording driver messages, which may
+            # contain hostnames, usernames, or connection details.
+            chain: list[str] = []
+            current: BaseException | None = error
+            while current is not None:
+                chain.append(type(current).__name__)
+                current = current.__cause__ or current.__context__
+            frames = ",".join(
+                f"{Path(frame.filename).name}:{frame.name}:{frame.lineno}"
+                for frame in extract_tb(error.__traceback__)[-5:]
+            )
+            loop_name = type(asyncio.get_running_loop()).__name__
+            logger.warning(
+                "Database readiness probe failed; loop=%s exceptions=%s frames=%s",
+                loop_name,
+                ">".join(chain),
+                frames,
+            )
             return ReadinessCheck(
                 name="database",
                 status="failed",
