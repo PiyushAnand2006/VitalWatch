@@ -9,6 +9,7 @@ from anyio import CancelScope
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 
 from app.core.auth import AuthenticatedUser, decode_access_token, get_current_user
+from app.core.config import AppEnvironment
 from app.core.exceptions import AppError
 from app.schemas.replay import PatientHour, PlaybackSpeed, Snapshot
 from app.services.replay import Replay, ReplayService
@@ -48,10 +49,16 @@ async def control(
     return session.control(command)
 
 
-async def _stream(socket: WebSocket, session: Replay, token: str, secret: bytes) -> None:
+async def _stream(
+    socket: WebSocket,
+    session: Replay,
+    token: str,
+    secret: bytes,
+    allow_non_expiring: bool,
+) -> None:
     sent = None
     while True:
-        decode_access_token(token, secret)
+        decode_access_token(token, secret, allow_non_expiring=allow_non_expiring)
         snapshot = session.snapshot()
         changed = session.changed
         # A timer can wake slightly early on Windows. Emit only new state.
@@ -80,10 +87,11 @@ async def replay_stream(socket: WebSocket) -> None:
             await socket.close(code=4401)
             return
         secret = socket.app.state.settings.app_secret_key.get_secret_value().encode()
-        user = decode_access_token(token, secret)
+        allow_non_expiring = socket.app.state.settings.app_env is AppEnvironment.DEVELOPMENT
+        user = decode_access_token(token, secret, allow_non_expiring=allow_non_expiring)
         service = cast(ReplayService, socket.app.state.replay)
         session = await service.session(user.user_id)
-        stream = asyncio.create_task(_stream(socket, session, token, secret))
+        stream = asyncio.create_task(_stream(socket, session, token, secret, allow_non_expiring))
         incoming = asyncio.create_task(socket.receive())
         try:
             done, _ = await asyncio.wait({stream, incoming}, return_when=asyncio.FIRST_COMPLETED)
