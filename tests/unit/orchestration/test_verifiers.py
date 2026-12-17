@@ -372,8 +372,24 @@ def test_internal_contradiction_finder_groups_by_lab() -> None:
             claim("Potassium was 6.1 mmol/L.", ("[EV_1]",)),
         ]
     )
-    contradictions = find_internal_contradictions(candidate, ref_labs, ref_values)
+    contradictions = find_internal_contradictions(candidate, ref_labs, ref_values, {})
     assert contradictions == ["Potassium: 5.4 mmol/L, 6.1 mmol/L"]
+
+    # A serial trend across separate, non-conflicting refs is not a contradiction,
+    # and one claim citing two labs does not cross-assign their values.
+    serial_labs = {**ref_labs, "[EV_3]": frozenset({"Potassium"})}
+    serial_values = {**ref_values, "[EV_3]": frozenset({("4.2", "mmol/L")})}
+    trend = ReasoningCandidate(
+        facts=[
+            claim("Potassium rose from 4.2 mmol/L to 5.4 mmol/L.", ("[EV_3]", "[EV_1]")),
+            claim("Potassium 4.2 mmol/L and sodium 140 mmol/L.", ("[EV_3]", "[EV_2]")),
+        ]
+    )
+    assert find_internal_contradictions(trend, serial_labs, serial_values, {}) == []
+    grouped = {"[EV_1]": "conflict:0", "[EV_3]": "conflict:0"}
+    assert find_internal_contradictions(trend, serial_labs, serial_values, grouped) == [
+        "Potassium: 4.2 mmol/L, 5.4 mmol/L"
+    ]
 
     # Reference-range bounds mentioned alongside the value are not contradictions.
     with_bounds = ReasoningCandidate(
@@ -384,7 +400,7 @@ def test_internal_contradiction_finder_groups_by_lab() -> None:
             )
         ]
     )
-    assert find_internal_contradictions(with_bounds, ref_labs, ref_values) == []
+    assert find_internal_contradictions(with_bounds, ref_labs, ref_values, {}) == []
 
     different_labs = ReasoningCandidate(
         facts=[
@@ -392,7 +408,7 @@ def test_internal_contradiction_finder_groups_by_lab() -> None:
             claim("Sodium was 140 mmol/L.", ("[EV_2]",)),
         ]
     )
-    assert find_internal_contradictions(different_labs, ref_labs, ref_values) == []
+    assert find_internal_contradictions(different_labs, ref_labs, ref_values, {}) == []
 
 
 def test_candidate_contradictions_use_the_context(context) -> None:

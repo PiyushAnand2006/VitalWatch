@@ -415,9 +415,10 @@ async def test_wrong_value_is_rejected_and_never_adjudicated() -> None:
     )
     service, providers, evidence = make_service(
         {
-            "reasoner_a": [wrong],
-            "reasoner_b": [wrong, EMPTY_CRITIQUE],
-            "reasoner_c": [wrong, EMPTY_CRITIQUE],
+            # The bounded revision round repeats the claim; it must still be rejected.
+            "reasoner_a": [wrong, wrong],
+            "reasoner_b": [wrong, EMPTY_CRITIQUE, wrong],
+            "reasoner_c": [wrong, EMPTY_CRITIQUE, wrong],
             "final_adjudicator": [VALID_ADJUDICATION],
         }
     )
@@ -442,9 +443,10 @@ async def test_unknown_evidence_reference_is_rejected() -> None:
     )
     service, providers, evidence = make_service(
         {
-            "reasoner_a": [unknown],
-            "reasoner_b": [unknown, EMPTY_CRITIQUE],
-            "reasoner_c": [unknown, EMPTY_CRITIQUE],
+            # The bounded revision round repeats the claim; it must still be rejected.
+            "reasoner_a": [unknown, unknown],
+            "reasoner_b": [unknown, EMPTY_CRITIQUE, unknown],
+            "reasoner_c": [unknown, EMPTY_CRITIQUE, unknown],
             "final_adjudicator": [VALID_ADJUDICATION],
         }
     )
@@ -468,9 +470,10 @@ async def test_unsupported_claim_is_rejected() -> None:
     )
     service, providers, evidence = make_service(
         {
-            "reasoner_a": [unsupported],
-            "reasoner_b": [unsupported, EMPTY_CRITIQUE],
-            "reasoner_c": [unsupported, EMPTY_CRITIQUE],
+            # The bounded revision round repeats the claim; it must still be rejected.
+            "reasoner_a": [unsupported, unsupported],
+            "reasoner_b": [unsupported, EMPTY_CRITIQUE, unsupported],
+            "reasoner_c": [unsupported, EMPTY_CRITIQUE, unsupported],
             "final_adjudicator": [VALID_ADJUDICATION],
         }
     )

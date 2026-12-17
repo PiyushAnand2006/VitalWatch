@@ -10,7 +10,9 @@ from app.schemas.evidence import EvidencePackage
 from app.schemas.orchestration import OrchestrationResult, OrchestrationStatus
 from app.schemas.query import QueryRequest, QueryResponse
 from app.services.evidence import LAB_ALIASES, EvidenceCompiler
+from app.services.replay import Replay
 from app.services.retrieval import RetrievalService
+from app.services.temporal_evidence import merge_replay_evidence
 
 
 class QueryService:
@@ -20,7 +22,9 @@ class QueryService:
         compiler: EvidenceCompiler,
         orchestration: OrchestrationService,
         conversations: ConversationRepository | None = None,
+        replay: Replay | None = None,
     ) -> None:
+        self.replay = replay
         self.conversations = conversations
         self.retrieval = retrieval
         self.compiler = compiler
@@ -31,6 +35,8 @@ class QueryService:
             patient_id=patient_id, query=body.question, **body.filters.model_dump()
         )
         evidence = self.compiler.compile(retrieval=retrieved, as_of=body.filters.as_of)
+        if self.replay is not None:
+            evidence = merge_replay_evidence(evidence, self.replay, patient_id)
         return evidence.model_copy(
             update={"requested_labs": sorted(classify_question(body.question).requested_labs)}
         )

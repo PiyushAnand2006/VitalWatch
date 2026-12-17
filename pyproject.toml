@@ -84,6 +84,8 @@ module = [
     "huggingface_hub",
     "sentence_transformers",
     "torch",
+    "pgserver",
+    "pgserver.*",
     "ml.*",
 ]
 follow_imports = "skip"

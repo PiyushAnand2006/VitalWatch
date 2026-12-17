@@ -160,11 +160,34 @@ def test_local_models_are_causal(client):
     missing = next(p for p in data.frames[4] if p.vitals["Temp"] is None)
     assert missing.vitals["Temp"] is None and "No reading" in missing.description
     previous = {}
+    max_score = 0.0
     for frame in data.frames:
         assert [p.score for p in frame] == sorted([p.score for p in frame], reverse=True)
         for patient in frame:
+            max_score = max(max_score, patient.score)
             assert len(patient.forecast) == 6
             if patient.patient_id in previous:
                 pair = (previous[patient.patient_id], patient.score)
                 assert patient.alert == (min(pair) >= data.threshold)
             previous[patient.patient_id] = patient.score
+    assert max_score > 0.20
+
+
+def test_synthetic_stays_varies_by_seed_and_live_reset(client):
+    pytest.importorskip("pyarrow", reason="Install the replay extra to load v1 reference data")
+    pytest.importorskip("pandas", reason="Install the replay extra for temporal features")
+    from ml.replay import synthetic_stays
+
+    stays_a = synthetic_stays(seed=101)
+    stays_b = synthetic_stays(seed=202)
+    assert not stays_a.equals(stays_b)
+
+    client.headers["Authorization"] = "Bearer " + token("live-reset")
+    first = client.get(BASE + "/patients").json()
+    session = client.app.state.replay.sessions["live-reset"]
+    first_seed = session.seed
+
+    reset = client.post(BASE + "/reset").json()
+    assert reset["hour"] == 49
+    assert reset["session_id"] != first["session_id"]
+    assert session.seed != first_seed

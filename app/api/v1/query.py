@@ -22,12 +22,17 @@ router = APIRouter(
 User = Annotated[AuthenticatedUser, Depends(_audited_authorized_user)]
 
 
-def service(request: Request) -> QueryService:
+async def service(request: Request, user: AuthenticatedUser) -> QueryService:
+    try:
+        replay = await request.app.state.replay.session(user.session_id or user.user_id)
+    except AppError:
+        replay = None  # Reports-only explanations still work without the replay bundle.
     return QueryService(
         request.app.state.retrieval_service,
         request.app.state.evidence_compiler,
         request.app.state.orchestration,
         request.app.state.conversations,
+        replay,
     )
 
 
@@ -39,7 +44,7 @@ def service(request: Request) -> QueryService:
 async def retrieve(
     request: Request, patient_id: str, body: QueryRequest, user: User
 ) -> EvidencePackage:
-    result = await service(request).retrieve(patient_id, body)
+    result = await (await service(request, user)).retrieve(patient_id, body)
     await request.app.state.audit_service.record(
         "query.retrieve", "success", actor_ref=user.user_id, resource_type="patient"
     )
@@ -52,7 +57,9 @@ async def retrieve(
     summary="Retrieve evidence and return a verified explanation or typed abstention",
 )
 async def query(request: Request, patient_id: str, body: QueryRequest, user: User) -> QueryResponse:
-    result = await service(request).query(patient_id, body, get_request_id(), user.user_id)
+    result = await (await service(request, user)).query(
+        patient_id, body, get_request_id(), user.user_id
+    )
     await request.app.state.audit_service.record(
         "query.run",
         "success",

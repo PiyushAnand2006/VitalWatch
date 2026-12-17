@@ -109,3 +109,22 @@ def test_dob_parsing_and_age_bands_are_conservative() -> None:
     assert age_band(date(1940, 1, 1), date(2026, 11, 10)) == "80_89"
     assert age_band(date(1900, 1, 1), date(2026, 11, 10)) == "90_plus"
     assert age_band(date(2030, 1, 1), date(2026, 11, 10)) is None
+
+
+def test_clinical_vocabulary_is_not_an_identifier(presidio: PresidioPiiAnalyzer) -> None:
+    # Model critique text that spaCy used to tag as ORGANIZATION/LOCATION/PERSON.
+    text = (
+        "The evidence shows Potassium was 4.2 mmol/L in 2026-01 and Creatinine was "
+        "0.9 mg/dL, citing [EV_1] and the redacted [NRP_1]."
+    )
+    assert presidio.analyze(text) == []
+    payload = '{"date": "2026-05", "unit": "x10^9/L", "reference_range": "4.0-11.0 x10^9/L"}'
+    assert presidio.analyze(payload) == []
+    # Real identifiers around clinical words, and full dates, are still caught.
+    named = "John Smith had Potassium 4.2 mmol/L."
+    assert any(entity.entity_type == "PERSON" for entity in presidio.analyze(named))
+    assert presidio.analyze("Admitted on 2026-05-14 with fever.")
+    # Replay vital names and relative replay hours are not identifiers; real ages are.
+    replay = "Between hour 50 and hour 53 the Oxygen saturation fell; at hour 49, Sepsis risk rose."
+    assert presidio.analyze(replay) == []
+    assert any(e.entity_type == "AGE" for e in presidio.analyze("Seen today, aged 54 years."))

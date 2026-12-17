@@ -98,7 +98,7 @@ async def _seed(
         embeddings,
         patient_id="synthetic-patient-a",
         name="march-note.txt",
-        text="Laboratory Results:\nSodium 148 mmol/L\n",
+        text="Progress Note 2026-03-01:\nLaboratory Results:\nSodium 148 mmol/L\n",
         created_at=datetime(2026, 3, 1, 9, 0, tzinfo=UTC),
     )
     foreign = await _index_document(
@@ -164,11 +164,13 @@ async def test_retrieval_to_evidence_with_real_embeddings_and_pgvector(
         first_document,
         second_document,
     }
-    conflicting = EvidenceCompiler().compile(retrieval=without_boundary)
-    sodium_conflict = next(
-        conflict for conflict in conflicting.conflicts if conflict.canonical_name == "Sodium"
-    )
-    assert set(sodium_conflict.value_lexemes) == {"140", "148"}
+    # Values from different report dates are a serial trend, not a source conflict.
+    serial = EvidenceCompiler().compile(retrieval=without_boundary)
+    assert not [c for c in serial.conflicts if c.canonical_name == "Sodium"]
+    assert {o.value_lexeme for o in serial.observations if o.canonical_name == "Sodium"} == {
+        "140",
+        "148",
+    }
 
 
 async def test_cross_patient_retrieval_returns_only_authorized_evidence(

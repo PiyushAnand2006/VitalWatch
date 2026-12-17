@@ -154,7 +154,12 @@ def candidate_contradictions(
 ) -> list[str]:
     """Internal value contradictions for one candidate, keyed by lab."""
 
-    return find_internal_contradictions(candidate, context.ref_labs, context.ref_values)
+    ref_groups = {
+        ref: f"conflict:{index}"
+        for index, conflict in enumerate(context.payload.conflicts)
+        for ref in conflict.refs
+    }
+    return find_internal_contradictions(candidate, context.ref_labs, context.ref_values, ref_groups)
 
 
 def _matches(payload_observation: MinimizedObservation, candidate: ParsedObservation) -> bool:
@@ -163,6 +168,8 @@ def _matches(payload_observation: MinimizedObservation, candidate: ParsedObserva
     if payload_observation.lab != candidate.canonical_name:
         return False
     if payload_observation.status != candidate.status.value:
+        return False
+    if payload_observation.hour != candidate.replay_hour:
         return False
     if (
         payload_observation.value is not None

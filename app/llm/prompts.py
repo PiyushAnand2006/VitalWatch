@@ -9,7 +9,7 @@ from enum import StrEnum
 from app.schemas.privacy import PreparedPayload
 from app.schemas.providers import LLMMessage, LLMRequest
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
 
 class PromptKind(StrEnum):
@@ -29,6 +29,11 @@ You are a clinical evidence explainer, not a diagnostician.
 - Never state a diagnosis with certainty, recommend treatment, or claim causation.
 - Preserve exact numbers, units, reference ranges, temporal order, and uncertainty.
 - Copy each cited observation ref exactly, including brackets, into evidence_refs.
+- Keep each observation name exactly as written in the payload, such as "Sepsis risk"
+  or "Heart rate".
+- Observations with an hour field are synthetic replay vitals and the temporal model's sepsis
+  risk (see temporal_context). Compare those readings to describe trends, relate them to
+  report findings, and call the sepsis risk a model estimate.
 - Return only the requested JSON object with no markdown fences or hidden reasoning.
 """
 

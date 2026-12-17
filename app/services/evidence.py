@@ -50,6 +50,9 @@ _CANONICAL_LABS: dict[str, str] = {
     "plt": "Platelets",
     "white blood cell count": "White blood cell count",
     "wbc": "White blood cell count",
+    "white cell count": "White blood cell count",
+    "white blood cells": "White blood cell count",
+    "wcc": "White blood cell count",
     "leukocytes": "White blood cell count",
     "lactate": "Lactate",
     "lactic acid": "Lactate",
@@ -409,7 +412,8 @@ def _summarize(
                     for item in same_date
                     if item.value_decimal is not None
                 }
-            ) > 1
+            )
+            > 1
             for observation in same_date
         ]
         if disputed:

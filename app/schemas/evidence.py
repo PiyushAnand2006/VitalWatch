@@ -76,7 +76,29 @@ class ParsedObservation(BaseModel):
     flags: list[EvidenceFlag]
     observed_date_lexeme: str | None = None
     observed_date: date | None = None
+    # Hour since admission for synthetic replay vitals/model outputs; None for documents.
+    replay_hour: int | None = Field(default=None, ge=1)
     source: EvidenceSource
+
+
+class TemporalContext(BaseModel):
+    """Non-identifying metadata for the temporal model output merged into the evidence."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    data_origin: Literal["synthetic"] = "synthetic"
+    model: str = Field(min_length=1, max_length=64)
+    model_version: str = Field(min_length=1, max_length=32)
+    horizon_hours: int = Field(ge=1)
+    alert_threshold_percent: str = Field(max_length=16)
+    current_hour: int = Field(ge=1)
+    model_alert: bool
+    vital_sign_rule_alert: bool
+    notice: str = (
+        "Observations with an hour field are synthetic replay vital signs and the temporal "
+        "model's estimated sepsis risk within the horizon. "
+        "The sepsis risk is a model estimate, not a diagnosis."
+    )
 
 
 class LabFinding(BaseModel):
@@ -129,6 +151,7 @@ class EvidencePackage(BaseModel):
     missing_information: list[str]
     excluded_after_as_of: list[ExcludedObservation]
     sources: list[EvidenceSource]
+    temporal_context: TemporalContext | None = None
     untrusted_text_notice: str = UNTRUSTED_TEXT_NOTICE
 
     def resolve(self, evidence_id: str) -> EvidenceSource | None:

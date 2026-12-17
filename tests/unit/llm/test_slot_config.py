@@ -205,7 +205,7 @@ def test_describe_providers_reflects_configuration_state() -> None:
     assert response.local_only is True
     assert response.fallback_enabled is False
     assert response.fallback_requires_fresh_approval is True
-    assert response.prompt_version == "v1"
+    assert response.prompt_version == "v2"
     by_provider = {provider.provider: provider for provider in response.providers}
     assert by_provider[ProviderKind.GOOGLE].configured is True
     assert by_provider[ProviderKind.GOOGLE].slot_count == 1

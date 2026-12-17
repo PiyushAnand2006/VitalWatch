@@ -195,6 +195,7 @@ def _body_is_clear(analyzer: PiiAnalyzer, body: bytes) -> bool:
                 if (entity.entity_type, text) in {
                     ("PERSON", "explainer"),
                     ("ORGANIZATION", "synthesize"),
+                    ("PERSON", "json"),
                     ("ORGANIZATION", "ref"),
                     ("FACILITY", "lab"),
                 }:

@@ -17,7 +17,7 @@ VitalWatch is a research prototype for forecasting ICU vital signs, evaluating e
 | [Document API](docs/backend.md) | Authorized PDF, DOCX, text or image files | Patient-scoped retrieval, cited observations and verification results |
 | [Language-model experiment](finetune/finetuning_report.md) | Report text | Structured evidence extracted by a fine-tuned language model |
 
-The document API accepts authorized prediction snapshots internally. Synthetic replay is isolated from document queries, patient records and external language models.
+The document API accepts authorized prediction snapshots internally and can link replay vitals and sepsis risk when querying synthetic patient IDs (`S01`–`S06`). Synthetic replay uses no real patient records.
 
 ## Synthetic replay
 
@@ -154,7 +154,21 @@ The [backend guide](docs/backend.md) covers query filters, conversation retentio
 
 ## Frontend
 
-The frontend in `frontend/` uses React, TypeScript, Vite and Apache ECharts. Use Node.js 20 or newer. From the repository root, start the backend in a first PowerShell window:
+The frontend in `frontend/` uses React, TypeScript, Vite and Apache ECharts. Use Node.js 20 or newer.
+
+### One-command launch on Windows (`start.bat`)
+
+Once `.venv` is created with `.[dev,replay]` installed, `en_core_web_sm` downloaded, and `.env` configured (with `APP_SECRET_KEY` and any provider keys), run `start.bat` from the repository root:
+
+```powershell
+.\start.bat
+```
+
+`start.bat` installs `frontend/node_modules` if missing, starts `.\.venv\Scripts\python.exe -m app.demo --external-ai` on port `8000` and `npm --prefix frontend run dev` on port `5173`, waits for `/api/v1/health`, and opens `http://localhost:5173`. Stop each opened console window with `Ctrl+C` so the embedded PostgreSQL instance shuts down cleanly.
+
+### Manual startup
+
+From the repository root, start the backend in a first PowerShell window:
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.run
@@ -168,7 +182,7 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Open `http://localhost:5173`. Enter an HS256 JWT issued by the local operator, or select **Continue without token** for the local synthetic demo. That development-only action issues a unique replay session and freshly seeded synthetic data; reloading the page and continuing starts another scenario. Test and production environments do not expose this shortcut and continue to require an unexpired JWT. The browser keeps the token in React memory only. Do not put tokens in URLs, browser storage, source files or screenshots. Vite proxies `/api` and WebSocket traffic to `http://127.0.0.1:8000`.
+Open `http://localhost:5173`. Enter an HS256 JWT issued by the local operator, or select **Continue without token** for the local synthetic demo. That development-only action issues a unique replay session and freshly seeded synthetic data; reloading the page and continuing—or clicking **Reset** in live mode—starts another randomized cohort. Test and production environments do not expose this shortcut and continue to require an unexpired JWT. The browser keeps the token in React memory only. Do not put tokens in URLs, browser storage, source files or screenshots. Vite proxies `/api` and WebSocket traffic to `http://127.0.0.1:8000`.
 
 Run frontend checks from `frontend/` with `npm.cmd run typecheck`, `npm.cmd run lint`, and `npm.cmd run build`. Run `npm.cmd test` with Google Chrome installed to check replay navigation, responsive layout, session cleanup, patient isolation, conversation controls and reconnection. The browser tests use synthetic API and WebSocket responses and need no live credentials.
 
@@ -180,10 +194,10 @@ With `PRIVACY_LOCAL_ONLY=true` and `EXTERNAL_LLM_ENABLED=false`, document upload
 
 ### Local synthetic document demo
 
-With the development and replay dependencies installed and an application secret configured, run `python -m app.demo` from the project root instead of `python -m app.run`. Only one backend can use port 8000. This starts a separate local PostgreSQL instance with pgvector, applies migrations and grants the `local-demo` token subject access to `demo-a`. The demo stores data under `.cache/document-demo/` and disables external reasoning. Use synthetic files only on a trusted development machine. The embedded database uses local trust authentication.
+With the development and replay dependencies installed and an application secret configured, run `python -m app.demo` from the project root instead of `python -m app.run` (or use `start.bat`, which passes `--external-ai`). Only one backend can use port 8000. This starts a separate local PostgreSQL instance with pgvector, applies migrations and grants the `local-demo` token subject access to `demo-a` as well as `S01` through `S06`. Use `demo-a` for report-only queries, or `S01`–`S06` to combine uploaded reports with that replay patient's vitals and sepsis risk. The demo stores data under `.cache/document-demo/` and disables external reasoning unless `--external-ai` is passed. Use synthetic files only on a trusted development machine. The embedded database uses local trust authentication.
 
-Open Documents, enter `demo-a` and select **Load documents** to check previous uploads. Choose one or more files or drag them into the upload area. Upload starts immediately. Wait for **processed** and use **Retrieve evidence** to search the reports. The first run may download the embedding model. Restart with the same demo command to reopen the workspace.
+Open Documents, enter `demo-a` (or `S01`–`S06`) and select **Load documents** to check previous uploads. Choose one or more files or drag them into the upload area. Upload starts immediately. Wait for **processed** and use **Retrieve evidence** to search the reports. The first run may download the embedding model. Restart with the same demo command to reopen the workspace.
 
 #### Optional external reasoning for synthetic reports
 
-Set provider credentials and model slots in the ignored backend `.env` using `.env.example` as a guide. Run `python -m app.demo --external-ai` to enable external calls for this process. Without the flag the demo stays local. **Ask verified question** can send screened questions and selected evidence to configured providers and consume API quota. Use synthetic reports only. Each dispatch still requires the privacy gate. **Retrieve evidence** stays local. The dashboard shows the configured mode. A successful provider response can still fail evidence verification.
+Set provider credentials and model slots in the ignored backend `.env` using `.env.example` as a guide. Run `python -m app.demo --external-ai` (used automatically by `start.bat`) to enable external calls for this process. Without the flag the demo stays local. **Ask verified question** can send screened questions and selected evidence to configured providers and consume API quota. Use synthetic reports only. Each dispatch still requires the privacy gate. **Retrieve evidence** stays local. The dashboard shows the configured mode. A successful provider response can still fail evidence verification.

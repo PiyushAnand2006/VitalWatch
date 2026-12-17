@@ -17,34 +17,85 @@ WARMUP = 48
 HOURS = 24
 
 
+_DELTA_BOUNDS = {
+    "stable": (
+        (25.0, 25.0), (-5.0, -5.0), (1.5, 1.5), (-22.0, -22.0), (-14.0, -14.0), (9.0, 9.0)
+    ),
+    "transient": (
+        (28.0, 42.0), (-8.0, -5.0), (1.4, 2.3), (-34.0, -22.0), (-22.0, -14.0), (8.0, 14.0)
+    ),
+    "oscillating": (
+        (26.0, 40.0), (-9.0, -5.0), (1.4, 2.2), (-34.0, -22.0), (-22.0, -14.0), (8.0, 14.0)
+    ),
+    "moderate": (
+        (30.0, 44.0), (-9.0, -6.0), (1.6, 2.5), (-38.0, -26.0), (-24.0, -16.0), (10.0, 15.0)
+    ),
+    "acute": (
+        (44.0, 62.0), (-12.0, -8.0), (2.4, 3.5), (-54.0, -40.0), (-33.0, -24.0), (14.0, 21.0)
+    ),
+    "severe": (
+        (52.0, 70.0), (-14.0, -9.0), (2.7, 3.8), (-60.0, -44.0), (-35.0, -26.0), (16.0, 23.0)
+    ),
+}
+
+
+def _trajectory(rng, t: np.ndarray, kind: str) -> tuple[np.ndarray, np.ndarray]:
+    if kind == "stable":
+        pattern = np.full(len(t), rng.uniform(-0.05, 0.08))
+    elif kind == "transient":
+        peak = rng.uniform(-1.0, 8.0)
+        width = rng.uniform(9.0, 15.0)
+        pattern = np.clip(1 - np.abs(t - peak) / width, 0, 1)
+    elif kind == "oscillating":
+        phase = rng.uniform(0.0, 6.0)
+        period = rng.uniform(1.8, 3.2)
+        pattern = (1 + np.sin((t - phase) / period)) / 2
+    else:
+        onset_range = (-2.0, 7.0) if kind == "moderate" else (-6.0, 4.0)
+        ramp_range = (8.0, 15.0) if kind == "moderate" else (7.0, 13.0)
+        onset = rng.uniform(*onset_range)
+        ramp = rng.uniform(*ramp_range)
+        pattern = np.clip((t - onset) / ramp, 0, 1)
+    change = np.array([rng.uniform(low, high) for low, high in _DELTA_BOUNDS[kind]])
+    return pattern, change
+
+
 def synthetic_stays(seed: int = 42):
     """Build varied synthetic trajectories; an explicit seed keeps runs reproducible."""
     rng = np.random.default_rng(seed)
     hour = np.arange(1, WARMUP + HOURS + 1)
     t = hour - WARMUP
-    patterns = {
-        "S01": np.zeros(len(t)),
-        "S02": np.clip((t - 1) / 9, 0, 1),
-        "S03": np.clip(1 - np.abs(t) / 14, 0, 1),
-        "S04": ((t >= 6) & (t < 10)).astype(float),
-        "S05": np.clip(t / 20, 0, 1),
-        "S06": (1 + np.sin(t / 2)) / 2,
-    }
-    patient_ids = list(patterns)
-    scenario_ids = patient_ids.copy()
-    rng.shuffle(scenario_ids)
-    start = np.array([80, 98, 36.8, 122, 76, 17])
-    change = np.array([32, -7, 1.9, -30, -18, 12])
+    patient_ids = [f"S0{i}" for i in range(1, 7)]
+    archetypes = list(_DELTA_BOUNDS)
+    rng.shuffle(archetypes)
     missing_patient = str(rng.choice(patient_ids))
     stays = []
-    for patient_id, scenario_id in zip(patient_ids, scenario_ids, strict=True):
-        pattern = patterns[scenario_id]
-        noise = rng.normal(size=(len(t), 6)) * [2, 0.4, 0.1, 2, 1, 1]
-        severity = rng.uniform(0.75, 1.35)
-        values = start + pattern[:, None] * change * severity + noise
-        values[:, 1] = values[:, 1].clip(0, 100)
+    for patient_id, kind in zip(patient_ids, archetypes, strict=True):
+        sbp0 = rng.uniform(112.0, 136.0)
+        start = np.array(
+            [
+                rng.uniform(70.0, 94.0),
+                rng.uniform(95.5, 99.5),
+                rng.uniform(36.3, 37.3),
+                sbp0,
+                min(sbp0 - 25.0, rng.uniform(62.0, 82.0)),
+                rng.uniform(14.0, 19.5),
+            ]
+        )
+        pattern, change = _trajectory(rng, t, kind)
+        noise = rng.normal(size=(len(t), 6)) * [2.2, 0.5, 0.12, 2.5, 1.5, 1.1]
+        values = start + pattern[:, None] * change + noise
+        values[:, 0] = values[:, 0].clip(40.0, 185.0)
+        values[:, 1] = values[:, 1].clip(70.0, 100.0)
+        values[:, 2] = values[:, 2].clip(34.0, 41.5)
+        values[:, 3] = values[:, 3].clip(55.0, 200.0)
+        values[:, 4] = np.minimum(values[:, 4].clip(30.0, 130.0), values[:, 3] - 10.0)
+        values[:, 5] = values[:, 5].clip(8.0, 45.0)
         stay = pd.DataFrame(values, columns=VITALS).round(1)
-        stay.loc[(t < 1) & (hour % 4 != 1), "Temp"] = np.nan
+        temp_phase = int(rng.integers(0, 4))
+        stay.loc[(t < 1) & (hour % 4 != temp_phase), "Temp"] = np.nan
+        if kind in ("acute", "severe"):
+            stay.loc[hour % 4 != temp_phase, "Temp"] = np.nan
         if patient_id == missing_patient:
             stay.loc[(t >= 3) & (t <= 7), ["Temp", "SBP", "DBP"]] = np.nan
             stay.loc[t == 5, "O2Sat"] = np.nan

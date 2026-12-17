@@ -335,6 +335,8 @@ def _build_payload(
                     if ObservationField.REFERENCE_RANGE in allowed_fields
                     else None
                 ),
+                # Relative synthetic replay hour; needed to tell current from earlier readings.
+                hour=observation.replay_hour,
             )
         )
 
@@ -375,6 +377,11 @@ def _build_payload(
         missing_information=select_missing_information(
             evidence, observations=observations, policy=policy
         )[:64],
+        temporal_context=(
+            evidence.temporal_context
+            if any(observation.replay_hour is not None for observation in observations)
+            else None
+        ),
     )
 
 

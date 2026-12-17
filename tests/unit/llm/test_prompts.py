@@ -46,7 +46,7 @@ def test_every_prompt_kind_builds_a_normalized_request(kind: PromptKind) -> None
 
 def test_prompt_roles_have_distinct_instructions_and_one_version() -> None:
     assert len({definition.version for definition in PROMPTS.values()}) == 1
-    assert PROMPT_VERSION == "v1"
+    assert PROMPT_VERSION == "v2"
     for kind, marker in EXPECTED_JSON_SHAPE.items():
         definition = PROMPTS[kind]
         assert marker in definition.system

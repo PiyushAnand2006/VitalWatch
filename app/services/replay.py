@@ -75,6 +75,19 @@ class Replay:
         self.changed = asyncio.Event()
         return self.snapshot()
 
+    def reset_data(self, data: ReplayData, seed: int) -> Snapshot:
+        self._sync()
+        self.info = ModelInfo.model_validate(data.model_dump(exclude={"frames"}))
+        self.frames = data.frames
+        self.seed = seed
+        self.session_id = uuid4()
+        self.position = 0
+        self.sequence += 1
+        self.next_tick = None
+        self.changed.set()
+        self.changed = asyncio.Event()
+        return self.snapshot()
+
     def snapshot(self) -> Snapshot:
         self._sync()
         return Snapshot(
@@ -112,6 +125,19 @@ class ReplayService:
         self.lock = asyncio.Lock()
         self.sessions: dict[str, Replay] = {}
 
+    async def _load_random(self, action: str) -> tuple[ReplayData, int]:
+        seed = secrets.randbits(32)
+        try:
+            data = await asyncio.to_thread(_load, self.directory, seed)
+        except Exception as exc:
+            logger.error("Replay %s failed: %s", action, type(exc).__name__)
+            raise AppError(
+                503,
+                "replay_unavailable",
+                "Check the replay dependencies and trusted model bundle.",
+            ) from None
+        return data, seed
+
     async def session(self, user_id: str) -> Replay:
         now = monotonic()
         for key in list(self.sessions):
@@ -120,17 +146,15 @@ class ReplayService:
         if user_id not in self.sessions:
             async with self.lock:
                 if user_id not in self.sessions:
-                    seed = secrets.randbits(32)
-                    try:
-                        data = self.data or await asyncio.to_thread(
-                            _load, self.directory, seed
-                        )
-                    except Exception as exc:
-                        logger.error("Replay initialization failed: %s", type(exc).__name__)
-                        raise AppError(
-                            503,
-                            "replay_unavailable",
-                            "Check the replay dependencies and trusted model bundle.",
-                        ) from None
+                    if self.data is not None:
+                        data, seed = self.data, 42
+                    else:
+                        data, seed = await self._load_random("initialization")
                     self.sessions[user_id] = Replay(data, seed)
         return self.sessions[user_id]
+
+    async def reset(self, replay: Replay) -> Snapshot:
+        if self.data is not None:
+            return replay.control("reset")
+        data, seed = await self._load_random("reset")
+        return replay.reset_data(data, seed)

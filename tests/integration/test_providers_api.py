@@ -73,7 +73,7 @@ def test_provider_status_reports_configuration_without_secrets(tmp_path: Path) -
     assert body["local_only"] is True
     assert body["fallback_enabled"] is False
     assert body["fallback_requires_fresh_approval"] is True
-    assert body["prompt_version"] == "v1"
+    assert body["prompt_version"] == "v2"
 
     providers = {provider["provider"]: provider for provider in body["providers"]}
     assert providers["google"]["configured"] is True

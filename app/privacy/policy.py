@@ -170,7 +170,9 @@ def select_observations(
         [
             observation
             for observation in evidence.observations
+            # Replay vitals and sepsis risk are patient-level context for every question.
             if observation.canonical_name in policy.requested_labs
+            or observation.replay_hour is not None
         ]
         if policy.requested_labs
         else list(evidence.observations)

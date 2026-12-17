@@ -8,15 +8,46 @@ privacy gate converts into a rejection with zero outbound calls.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from app.privacy.recognizers import build_custom_recognizers
+from app.services.evidence import LAB_ALIASES
+from app.services.temporal_evidence import RISK_NAME, VITAL_NAMES
 
 logger = logging.getLogger(__name__)
 
 LANGUAGE = "en"
+
+# spaCy NER tags lab names ("Potassium" -> ORGANIZATION, "Creatinine" -> LOCATION) and
+# evidence refs as identifiers, which garbled debate material and blocked every revision.
+# A span is dropped only when it, or the whole whitespace/quote-delimited token holding it
+# ("x10^9/L", "2026-05"), is exactly this vocabulary; "2026-05-14" or "John" stay flagged.
+_CLINICAL_TERMS = frozenset(
+    {
+        *LAB_ALIASES,
+        *(name.casefold() for name in LAB_ALIASES.values()),
+        *("dl", "mg/dl", "g/dl", "mmol/l", "u/l"),
+        # Replay vital names and each of their words ("Oxygen" was tagged as a PERSON).
+        *(
+            term
+            for name in (*VITAL_NAMES.values(), RISK_NAME)
+            for term in (name.casefold(), *name.casefold().split())
+        ),
+    }
+)
+_NON_IDENTIFYING_SPAN = re.compile(
+    r"\[?EV_\d+\]?|\d{4}-(?:0[1-9]|1[0-2])|[x×]\s*10\^?\d+/[a-z]+"
+    # Relative replay hours since admission, e.g. "between hour 50 and hour 53".
+    r"|(?:(?:between|at|from|to|and|by|the|over)\s+)*hours?"
+    r"(?:\s+(?:\d{1,3}|between|at|from|to|and|by|the|hours?))*",
+    re.IGNORECASE,
+)
+_TOKEN_EDGE = re.compile(r"[\s\"'(),\[\]{}]")
+# Tokens our own redaction vault emits ("[PERSON_1]"); they already replaced the value.
+_PLACEHOLDER = re.compile(r"\[[A-Z][A-Z_]*_\d+\]")
 
 # These are the only entities the privacy pipeline will ever detect and tokenize.
 ALLOWED_ENTITIES: frozenset[str] = frozenset(
@@ -80,6 +111,29 @@ class PiiAnalyzer(Protocol):
         ...
 
 
+def _is_vocabulary(span: str) -> bool:
+    stripped = span.strip().rstrip(".:;")
+    return (
+        stripped.casefold() in _CLINICAL_TERMS
+        or _NON_IDENTIFYING_SPAN.fullmatch(stripped) is not None
+    )
+
+
+def _is_clinical_vocabulary(text: str, start: int, end: int) -> bool:
+    left = start
+    while left > 0 and not _TOKEN_EDGE.match(text[left - 1]):
+        left -= 1
+    right = end
+    while right < len(text) and not _TOKEN_EDGE.match(text[right]):
+        right += 1
+    previous = re.search(r"(\w+)\s+$", text[:left])  # "hour" before a bare "49"
+    return (
+        _is_vocabulary(text[start:end])
+        or _is_vocabulary(text[left:right])
+        or (previous is not None and _is_vocabulary(f"{previous.group(1)} {text[left:right]}"))
+    )
+
+
 class PresidioPiiAnalyzer:
     """Thread-safe, lazily initialized Presidio analyzer."""
 
@@ -115,6 +169,7 @@ class PresidioPiiAnalyzer:
             )
         except Exception as exc:
             raise PiiAnalysisError("Presidio analysis failed") from exc
+        placeholders = [match.span() for match in _PLACEHOLDER.finditer(text)]
         return [
             PiiEntity(
                 entity_type=str(result.entity_type),
@@ -123,6 +178,8 @@ class PresidioPiiAnalyzer:
                 score=float(result.score),
             )
             for result in results
+            if not _is_clinical_vocabulary(text, int(result.start), int(result.end))
+            and not any(start <= result.start and result.end <= end for start, end in placeholders)
         ]
 
     def _get_engine(self) -> tuple[Any, frozenset[str]]:

@@ -44,8 +44,13 @@ async def speed(body: PlaybackSpeed, session: Session) -> Snapshot:
 
 @router.post("/replay/{command}")
 async def control(
-    command: Literal["start", "pause", "step", "reset"], session: Session
+    command: Literal["start", "pause", "step", "reset"],
+    request: Request,
+    session: Session,
 ) -> Snapshot:
+    if command == "reset":
+        service = cast(ReplayService, request.app.state.replay)
+        return await service.reset(session)
     return session.control(command)
 
 

@@ -580,9 +580,7 @@ def _deterministic_validation() -> NodeFn:
     return node
 
 
-def _route_after_validation(
-    state: OrchestrationState, deps: OrchestrationDependencies
-) -> str:
+def _route_after_validation(state: OrchestrationState, deps: OrchestrationDependencies) -> str:
     if any(state.get("valid_claims", {}).values()):
         return "has_valid"
     has_claims = any(
@@ -632,6 +630,28 @@ def _critique_findings(state: OrchestrationState) -> list[dict[str, Any]]:
     ]
 
 
+async def _sanitized_critique_findings(
+    state: OrchestrationState, deps: OrchestrationDependencies
+) -> list[dict[str, Any]] | None:
+    """Reviewer output is model text too: sanitize it before re-sending, like claims."""
+
+    findings = _critique_findings(state)
+    texts = [
+        text for item in findings for key, value in item.items() if key != "slot" for text in value
+    ]
+    sanitized = await _sanitize_texts(deps, texts, date.today()) if texts else []
+    if sanitized is None:
+        return None
+    replaced = iter(sanitized)
+    return [
+        {
+            key: value if key == "slot" else [next(replaced) for _ in value]
+            for key, value in item.items()
+        }
+        for item in findings
+    ]
+
+
 def _debate_critique(deps: OrchestrationDependencies) -> NodeFn:
     async def node(state: OrchestrationState) -> dict[str, Any]:
         reviewers = deps.reviewer_slots
@@ -643,7 +663,8 @@ def _debate_critique(deps: OrchestrationDependencies) -> NodeFn:
         ):
             return {}
         sanitized = await _sanitized_candidate_texts_by_slot(state, deps)
-        if sanitized is None:
+        reviewer_findings = await _sanitized_critique_findings(state, deps)
+        if sanitized is None or reviewer_findings is None:
             return {"sanitization_blocked": True}
         request = build_llm_request(
             kind=PromptKind.CRITIQUE,
@@ -656,7 +677,7 @@ def _debate_critique(deps: OrchestrationDependencies) -> NodeFn:
                     "candidate_claims": [
                         {"slot": slot, "claims": texts} for slot, texts in sanitized.items()
                     ],
-                    "reviewer_findings": _critique_findings(state),
+                    "reviewer_findings": reviewer_findings,
                     "disagreements": state.get("disagreement_labels", []),
                 },
                 sort_keys=True,
@@ -744,10 +765,10 @@ def _debate_revision(deps: OrchestrationDependencies) -> NodeFn:
         ):
             return {"round": next_round}
         sanitized = await _sanitized_candidate_texts_by_slot(state, deps)
-        if sanitized is None:
+        reviewer_findings = await _sanitized_critique_findings(state, deps)
+        if sanitized is None or reviewer_findings is None:
             return {"round": next_round, "sanitization_blocked": True}
         deterministic = _deterministic_findings(state)
-        reviewer_findings = _critique_findings(state)
         calls_made = state.get("calls_made", 0)
         tokens_used = state.get("tokens_used", 0)
         usage = state.get("provider_usage", [])
@@ -872,6 +893,10 @@ async def _adjudication_discussion(
             for item in candidate.missing_information
         }
     )
+    notes = await _sanitize_texts(deps, [*uncertainty, *missing], date.today())
+    if notes is None:
+        return None
+    uncertainty, missing = notes[: len(uncertainty)], notes[len(uncertainty) :]
     return json.dumps(
         {
             "validated_claims": validated,

@@ -25,7 +25,7 @@ export function Documents({ request }: { request: RequestApi }) {
       <h1>Patient documents</h1>
       <p>
         Enter an authorized document patient ID. In the local demo, use <strong>demo-a</strong> for
-        the sample PDFs. S01 through S06 are replay IDs.
+        the sample PDFs, or S01 through S06 to combine reports with that replay patient's sepsis risk.
       </p>
       <p>
         {external === true
@@ -170,15 +170,10 @@ function Workspace({
     setDocBusy(true);
     setError('');
     try {
-      try {
-        const page = await api(
-          `/patients/${encodeURIComponent(documentPatient.trim())}/documents?page=1&page_size=100`,
-        );
-        setDocuments(page.items);
-      } catch {
-        // A document-list refresh is only needed for friendly source names;
-        // it must not prevent the question request from running.
-      }
+      const page = await api(
+        `/patients/${encodeURIComponent(documentPatient.trim())}/documents?page=1&page_size=100`,
+      );
+      setDocuments(page.items);
       setLoaded(true);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -443,6 +438,11 @@ function EvidenceResult({
     return aRank - bRank || (a.canonical_name ?? '').localeCompare(b.canonical_name ?? '');
   });
   const sourceName = (id: string) => documentNames.get(id) ?? 'Source document';
+  // Replay evidence has a synthetic source whose chunk ID names the replay hour.
+  const sourceLabel = (source: any) =>
+    source?.chunk_id?.startsWith('replay-h')
+      ? `Synthetic replay · hour ${source.page_number}`
+      : `${sourceName(source?.document_id)} · page ${source?.page_number ?? '—'}`;
   const statusLabel: Record<string, string> = {
     verified: 'Verified answer',
     verification_failed: 'Could not verify this answer',
@@ -468,7 +468,7 @@ function EvidenceResult({
                 <th scope="row">{observation.canonical_name ?? observation.raw_name}</th>
                 <td>{observation.value_lexeme ?? 'Not extracted'}{observation.unit_lexeme ? ` ${observation.unit_lexeme}` : ''}</td>
                 <td>{observation.reference_range_lexeme ?? 'Not listed'}</td>
-                <td>{sourceName(observation.source?.document_id)} · page {observation.source?.page_number ?? '—'}</td>
+                <td>{sourceLabel(observation.source)}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -502,7 +502,7 @@ function EvidenceResult({
           <b>Verified fact · {claim.confidence ?? 'confidence not supplied'}</b>
           <p>{claim.text}</p>
           <small>
-            {(claim.citations ?? []).map((cite: any) => `${sourceName(cite.document_id)}, page ${cite.page_number}`).join(' · ')}
+            {(claim.citations ?? []).map(sourceLabel).join(' · ')}
           </small>
         </article>
       ))}
@@ -533,7 +533,7 @@ function EvidenceResult({
             <th scope="row">{observation.canonical_name ?? observation.raw_name}</th>
             <td>{observation.value_lexeme ?? 'Not extracted'}{observation.unit_lexeme ? ` ${observation.unit_lexeme}` : ''}</td>
             <td>{observation.reference_range_lexeme ?? 'Not listed'}</td>
-            <td>{sourceName(observation.source?.document_id)} · page {observation.source?.page_number ?? '—'}</td>
+            <td>{sourceLabel(observation.source)}</td>
           </tr>)}</tbody>
         </table>
       </>}

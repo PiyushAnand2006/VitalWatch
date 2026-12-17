@@ -73,3 +73,10 @@ node_modules/
 
 # TypeScript build cache
 *.tsbuildinfo
+
+# Generated launch video artifacts (/brag)
+brag-output/
+brag-output-*/
+
+# Generated local reports and outputs
+output/
