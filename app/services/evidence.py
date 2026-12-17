@@ -397,22 +397,37 @@ def _summarize(
             if observation.value_decimal is not None
         }
         evidence_ids = [observation.evidence_id for observation in group]
-        if len(value_pairs) > 1:
+        by_date: dict[date | None, list[ParsedObservation]] = {}
+        for observation in group:
+            by_date.setdefault(observation.observed_date, []).append(observation)
+        disputed = [
+            observation
+            for same_date in by_date.values()
+            if len(
+                {
+                    (item.value_decimal, (item.unit_lexeme or "").casefold())
+                    for item in same_date
+                    if item.value_decimal is not None
+                }
+            ) > 1
+            for observation in same_date
+        ]
+        if disputed:
             status = FindingStatus.CONFLICTING
             conflicts.append(
                 LabConflict(
                     canonical_name=canonical_name,
                     value_lexemes=_ordered_unique(
                         observation.value_lexeme
-                        for observation in group
+                        for observation in disputed
                         if observation.value_lexeme is not None
                     ),
                     unit_lexemes=_ordered_unique(
                         observation.unit_lexeme
-                        for observation in group
+                        for observation in disputed
                         if observation.unit_lexeme is not None
                     ),
-                    evidence_ids=evidence_ids,
+                    evidence_ids=[observation.evidence_id for observation in disputed],
                 )
             )
         elif not value_pairs:

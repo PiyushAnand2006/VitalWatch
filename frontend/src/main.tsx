@@ -79,7 +79,8 @@ const labels: Record<string, string> = {
 function App() {
   const [token, setToken] = useState(''),
     [draft, setDraft] = useState(''),
-    [message, setMessage] = useState('');
+    [message, setMessage] = useState(''),
+    [demoBusy, setDemoBusy] = useState(false);
   const disconnect = useCallback((reason = '') => {
     setToken('');
     setDraft('');
@@ -139,6 +140,28 @@ function App() {
               Connect securely <ArrowRight />
             </button>
           </form>
+          <button
+            className="primary"
+            type="button"
+            disabled={demoBusy}
+            onClick={async () => {
+              setDemoBusy(true);
+              setMessage('');
+              try {
+                const response = await fetch('/api/v1/auth/demo-token', { method: 'POST' });
+                if (!response.ok) throw new Error('Local demo access is unavailable.');
+                const result = (await response.json()) as { access_token: string };
+                setToken(result.access_token);
+                setDraft('');
+              } catch {
+                setMessage('Could not continue. Check that the local service is running.');
+              } finally {
+                setDemoBusy(false);
+              }
+            }}
+          >
+            {demoBusy ? 'Connecting…' : 'Continue without token'} <ArrowRight />
+          </button>
           {message && <p role="alert">{message}</p>}
           <small>
             <ShieldCheck />

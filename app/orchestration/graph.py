@@ -143,7 +143,7 @@ def build_orchestration_graph(deps: OrchestrationDependencies) -> Any:
     )
     builder.add_conditional_edges(
         "deterministic_validation",
-        _route_after_validation,
+        lambda state: _route_after_validation(state, deps),
         {"has_valid": "debate_critique", "none": "finalize_insufficient"},
     )
     builder.add_edge("debate_critique", "debate_revision")
@@ -313,6 +313,27 @@ async def _sanitized_by_slot(
     if not flat:
         return {}
     sanitized = await _sanitize_texts(deps, flat, date.today())
+    if sanitized is None:
+        return None
+    result: dict[str, list[str]] = {}
+    cursor = 0
+    for slot, texts in by_slot.items():
+        result[slot] = sanitized[cursor : cursor + len(texts)]
+        cursor += len(texts)
+    return result
+
+
+async def _sanitized_candidate_texts_by_slot(
+    state: OrchestrationState, deps: OrchestrationDependencies
+) -> dict[str, list[str]] | None:
+    """Sanitize candidate claims for critique/revision, including rejected claims."""
+
+    by_slot = {
+        slot: [claim.text for claim in [*candidate.facts, *candidate.hypotheses]]
+        for slot, candidate in state.get("candidates", {}).items()
+    }
+    flat = [text for texts in by_slot.values() for text in texts]
+    sanitized = await _sanitize_texts(deps, flat, date.today()) if flat else []
     if sanitized is None:
         return None
     result: dict[str, list[str]] = {}
@@ -559,8 +580,16 @@ def _deterministic_validation() -> NodeFn:
     return node
 
 
-def _route_after_validation(state: OrchestrationState) -> str:
+def _route_after_validation(
+    state: OrchestrationState, deps: OrchestrationDependencies
+) -> str:
     if any(state.get("valid_claims", {}).values()):
+        return "has_valid"
+    has_claims = any(
+        candidate.facts or candidate.hypotheses
+        for candidate in state.get("candidates", {}).values()
+    )
+    if has_claims and deps.reviewer_slots and deps.max_debate_rounds > 0:
         return "has_valid"
     return "none"
 
@@ -613,7 +642,7 @@ def _debate_critique(deps: OrchestrationDependencies) -> NodeFn:
             or _tokens_remaining(state, deps) <= 0
         ):
             return {}
-        sanitized = await _sanitized_by_slot(state, deps)
+        sanitized = await _sanitized_candidate_texts_by_slot(state, deps)
         if sanitized is None:
             return {"sanitization_blocked": True}
         request = build_llm_request(
@@ -714,7 +743,7 @@ def _debate_revision(deps: OrchestrationDependencies) -> NodeFn:
             or _tokens_remaining(state, deps) <= 0
         ):
             return {"round": next_round}
-        sanitized = await _sanitized_by_slot(state, deps)
+        sanitized = await _sanitized_candidate_texts_by_slot(state, deps)
         if sanitized is None:
             return {"round": next_round, "sanitization_blocked": True}
         deterministic = _deterministic_findings(state)
@@ -782,17 +811,20 @@ def _candidate_gate(deps: OrchestrationDependencies) -> NodeFn:
     async def node(state: OrchestrationState) -> dict[str, Any]:
         if state.get("sanitization_blocked"):
             return {"gate_decision": "blocked"}
-        if not any(state.get("valid_claims", {}).values()):
-            return {"gate_decision": "insufficient"}
         can_debate = (
             bool(deps.reviewer_slots)
             and state.get("round", 0) < deps.max_debate_rounds
-            and bool(state.get("disagreement_labels"))
+            and (
+                bool(state.get("disagreement_labels"))
+                or not any(state.get("valid_claims", {}).values())
+            )
             and len(deps.reviewer_slots) <= _calls_remaining(state, deps)
             and _tokens_remaining(state, deps) > 0
         )
         if can_debate:
             return {"gate_decision": "debate"}
+        if not any(state.get("valid_claims", {}).values()):
+            return {"gate_decision": "insufficient"}
         return {"gate_decision": "adjudicate"}
 
     return node
