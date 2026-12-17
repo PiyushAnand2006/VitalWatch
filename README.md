@@ -170,7 +170,9 @@ npm.cmd run dev
 
 Open `http://localhost:5173`. Enter a short-lived HS256 JWT issued by the local operator; the API has no login endpoint or token-issuance route. The browser keeps the token in React memory only. Do not put tokens in URLs, browser storage, source files or screenshots. Vite proxies `/api` and WebSocket traffic to `http://127.0.0.1:8000`.
 
-Run frontend checks from `frontend/` with `npm.cmd run typecheck`, `npm.cmd run lint`, and `npm.cmd run build`. Documents require completed database migrations, storage/OCR dependencies and an explicit server-side patient grant. See `design.md` for replay behavior and limitations.
+Run frontend checks from `frontend/` with `npm.cmd run typecheck`, `npm.cmd run lint`, and `npm.cmd run build`. Run `npm.cmd test` with Google Chrome installed to check replay navigation, responsive layout, session cleanup, patient isolation, conversation controls and reconnection. The browser tests use synthetic API and WebSocket responses and need no live credentials.
+
+Documents require completed database migrations, storage/OCR dependencies and an explicit server-side patient grant. See `design.md` for replay behavior and limitations.
 
 ### Local evidence and reasoning availability
 
