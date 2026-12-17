@@ -177,3 +177,13 @@ Documents require completed database migrations, storage/OCR dependencies and an
 ### Local evidence and reasoning availability
 
 With `PRIVACY_LOCAL_ONLY=true` and `EXTERNAL_LLM_ENABLED=false`, document upload, local extraction/OCR, embeddings, pgvector retrieval and source evidence work without a reasoning provider. The question endpoint intentionally returns `external_unavailable` when reasoning/adjudicator slots are absent; it does not invent an answer or citations. Local retrieval remains available with source document/page provenance. Verified generated explanations require an explicitly configured provider slot and a fresh destination-bound privacy approval for each dispatch. Do not change the privacy flags just to make the answer UI appear complete. Provider families and slot variables are documented in `.env.example` and `docs/backend.md`.
+
+### Local synthetic document demo
+
+With the development and replay dependencies installed and an application secret configured, run `python -m app.demo` from the project root instead of `python -m app.run`. Only one backend can use port 8000. This starts a separate local PostgreSQL instance with pgvector, applies migrations and grants the `local-demo` token subject access to `demo-a`. The demo stores data under `.cache/document-demo/` and disables external reasoning. Use synthetic files only on a trusted development machine. The embedded database uses local trust authentication.
+
+Open Documents, enter `demo-a` and select **Load documents** to check previous uploads. Choose one or more files or drag them into the upload area. Upload starts immediately. Wait for **processed** and use **Retrieve evidence** to search the reports. The first run may download the embedding model. Restart with the same demo command to reopen the workspace.
+
+#### Optional external reasoning for synthetic reports
+
+Set provider credentials and model slots in the ignored backend `.env` using `.env.example` as a guide. Run `python -m app.demo --external-ai` to enable external calls for this process. Without the flag the demo stays local. **Ask verified question** can send screened questions and selected evidence to configured providers and consume API quota. Use synthetic reports only. Each dispatch still requires the privacy gate. **Retrieve evidence** stays local. The dashboard shows the configured mode. A successful provider response can still fail evidence verification.

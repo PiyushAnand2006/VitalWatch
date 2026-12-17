@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VitalWatch — End-to-End Clinical Architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;   /* white-smoke */
+      --color-ink:     #2d3142;   /* jet-black */
+      --color-muted:   #4f5d75;   /* blue-slate */
+      --color-accent:  #eb6c36;   /* atomic-tangerine */
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1320px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">System Architecture · VitalWatch Part 1 &amp; Part 2</p>
+    <h1>VitalWatch: Privacy-Preserving Clinical RAG &amp; Prediction Architecture</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="vitalwatch-arch-title vitalwatch-arch-desc">
+        <title id="vitalwatch-arch-title">VitalWatch End-to-End Clinical Architecture</title>
+        <desc id="vitalwatch-arch-desc">System architecture showing local document ingestion, PostgreSQL pgvector retrieval, deterministic evidence compilation, Part 1 prediction context, mandatory Presidio privacy gate, LangGraph multi-model orchestration, and guarded external LLM dispatch.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#eb6c36"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+
+        <!-- Clean paper background -->
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+        <!-- ZONES (painted first) -->
+        <!-- Zone 1: Local Host -->
+        <rect x="32" y="76" width="688" height="488" rx="8"
+              fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)" stroke-width="0.9"/>
+        <rect x="252" y="70" width="228" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="366" y="79" fill="rgba(45,49,66,0.52)" font-size="8"
+              font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">LOCAL HOST · INGESTION &amp; PREDICTION</text>
+
+        <!-- Zone 2: Trust Boundary -->
+        <rect x="740" y="76" width="220" height="312" rx="8"
+              fill="rgba(235,108,54,0.025)" stroke="rgba(235,108,54,0.32)" stroke-width="1" stroke-dasharray="4,3"/>
+        <rect x="748" y="70" width="148" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="822" y="79" fill="#eb6c36" font-size="8"
+              font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">TRUST BOUNDARY</text>
+
+        <!-- Zone 3: External Boundary -->
+        <rect x="1000" y="240" width="240" height="148" rx="8"
+              fill="rgba(46,90,168,0.025)" stroke="rgba(46,90,168,0.28)" stroke-width="1" stroke-dasharray="4,3"/>
+        <rect x="1016" y="234" width="176" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1104" y="243" fill="#2e5aa8" font-size="8"
+              font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">EXTERNAL · GUARDED API</text>
+
+        <!-- ARROWS (painted before nodes) -->
+
+        <!-- 1. Clinician (N1) -> Ingestion & OCR (N2) -->
+        <line x1="228" y1="152" x2="278" y2="152" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <rect x="234" y="130" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="254" y="139" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">UPLOAD</text>
+
+        <!-- 2. Ingestion & OCR (N2) -> PostgreSQL + pgvector (N3) -->
+        <line x1="370" y1="192" x2="370" y2="286" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="378" y="234" width="68" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="412" y="243" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">EMBED 384D</text>
+
+        <!-- 3. Clinician (N1) -> Evidence Compiler (N4) via clean bottom-of-row corridor y=412 -->
+        <path d="M 138,192 V 404 Q 138,412 146,412 H 602 Q 610,412 610,404 V 370"
+              fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="316" y="390" width="108" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="370" y="399" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">CLINICAL QUERY</text>
+
+        <!-- 4. PostgreSQL + pgvector (N3) -> Evidence Compiler (N4) -->
+        <line x1="460" y1="328" x2="518" y2="328" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="470" y="306" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="490" y="315" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">TOP-K</text>
+
+        <!-- 5. Evidence Compiler (N4) -> Privacy Gate (N6) [Focal Coral Path] -->
+        <line x1="700" y1="328" x2="758" y2="328" stroke="#eb6c36" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <rect x="706" y="306" width="48" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="730" y="315" fill="#eb6c36" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">MINIMIZE</text>
+
+        <!-- 6. Privacy Gate (N6) -> LangGraph Orchestrator (N7) [Focal Coral Path] -->
+        <line x1="850" y1="288" x2="850" y2="194" stroke="#eb6c36" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <rect x="782" y="234" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="810" y="243" fill="#eb6c36" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">APPROVED</text>
+
+        <!-- 7. Part 1 Engine (N5) -> LangGraph Orchestrator (N7) [Dashed Optional/Immutable Contract] -->
+        <line x1="700" y1="152" x2="758" y2="152" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <rect x="702" y="130" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="730" y="139" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">PRED CTX</text>
+
+        <!-- 8. Privacy Gate (N6) -> Audit & Context Store (N8) [Dashed Audit] -->
+        <path d="M 850,368 V 496 Q 850,504 842,504 H 702"
+              fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <rect x="742" y="482" width="76" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="780" y="491" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">AUDIT HASH</text>
+
+        <!-- 9. LangGraph Orchestrator (N7) -> External LLM Providers (N9) [Link Blue Dispatch] -->
+        <path d="M 940,152 H 1112 Q 1120,152 1120,160 V 286"
+              fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <rect x="994" y="130" width="76" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="1032" y="139" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">DISPATCH</text>
+
+        <!-- 10. LangGraph Orchestrator (N7) -> Clinician (N1) [Dashed Verified Response] -->
+        <path d="M 912,112 V 56 Q 912,48 904,48 H 146 Q 138,48 138,56 V 110"
+              fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <rect x="468" y="26" width="112" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="524" y="35" fill="#7a8399" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">VERIFIED RESPONSE</text>
+
+        <!-- NODES (painted after arrows) -->
+
+        <!-- N1: Clinician / Client (Input) -->
+        <rect x="48" y="112" width="180" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="48" y="112" width="180" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="56" y="120" width="44" height="12" rx="2" fill="none" stroke="rgba(45,49,66,0.35)" stroke-width="0.8"/>
+        <text x="78" y="129" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">INPUT</text>
+        <text x="138" y="154" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Clinician / Client</text>
+        <text x="138" y="172" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">FastAPI · Bearer JWT</text>
+
+        <!-- N2: Ingestion & OCR (Step) -->
+        <rect x="280" y="112" width="180" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="280" y="112" width="180" height="80" rx="6" fill="#ececec" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="288" y="120" width="40" height="12" rx="2" fill="none" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+        <text x="308" y="129" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STEP</text>
+        <text x="370" y="154" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Ingestion &amp; OCR</text>
+        <text x="370" y="172" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">PyMuPDF · Tesseract</text>
+
+        <!-- N5: Part 1 Engine (Local ML + SLM) -->
+        <rect x="520" y="112" width="180" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="520" y="112" width="180" height="80" rx="6" fill="#ececec" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="528" y="120" width="48" height="12" rx="2" fill="none" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+        <text x="552" y="129" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">PART 1</text>
+        <text x="610" y="154" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Prediction Engine</text>
+        <text x="610" y="172" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Temporal ML · Qwen2.5-1.5B</text>
+
+        <!-- N7: LangGraph Orchestrator (FOCAL #2) -->
+        <rect x="760" y="112" width="180" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="760" y="112" width="180" height="80" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.3"/>
+        <rect x="768" y="120" width="40" height="12" rx="2" fill="none" stroke="rgba(235,108,54,0.55)" stroke-width="0.8"/>
+        <text x="788" y="129" fill="#eb6c36" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CORE</text>
+        <text x="850" y="154" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">LangGraph Orchestrator</text>
+        <text x="850" y="172" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Debate · Verify · Abstain</text>
+
+        <!-- N3: PostgreSQL + pgvector (Store) -->
+        <rect x="280" y="288" width="180" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="280" y="288" width="180" height="80" rx="6" fill="#ececec" stroke="#2d3142" stroke-width="1"/>
+        <rect x="288" y="296" width="44" height="12" rx="2" fill="none" stroke="rgba(45,49,66,0.35)" stroke-width="0.8"/>
+        <text x="310" y="305" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STORE</text>
+        <text x="370" y="330" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">PostgreSQL + pgvector</text>
+        <text x="370" y="348" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">MiniLM-L6-v2 · HNSW 384d</text>
+
+        <!-- N4: Evidence Compiler (Step) -->
+        <rect x="520" y="288" width="180" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="520" y="288" width="180" height="80" rx="6" fill="#ececec" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="528" y="296" width="40" height="12" rx="2" fill="none" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+        <text x="548" y="305" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STEP</text>
+        <text x="610" y="330" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Evidence Compiler</text>
+        <text x="610" y="348" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Deterministic · Lab Parse</text>
+
+        <!-- N6: Privacy Gate (FOCAL #1) -->
+        <rect x="760" y="288" width="180" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="760" y="288" width="180" height="80" rx="6" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.3"/>
+        <rect x="768" y="296" width="40" height="12" rx="2" fill="none" stroke="rgba(235,108,54,0.55)" stroke-width="0.8"/>
+        <text x="788" y="305" fill="#eb6c36" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GATE</text>
+        <text x="850" y="330" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Privacy Gate</text>
+        <text x="850" y="348" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Presidio · SHA-256 Token</text>
+
+        <!-- N9: External LLM Providers (External) -->
+        <rect x="1020" y="288" width="200" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="1020" y="288" width="200" height="80" rx="6" fill="#ffffff" stroke="#2e5aa8" stroke-width="1" stroke-dasharray="4,3"/>
+        <rect x="1028" y="296" width="36" height="12" rx="2" fill="none" stroke="rgba(46,90,168,0.45)" stroke-width="0.8"/>
+        <text x="1046" y="305" fill="#2e5aa8" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
+        <text x="1120" y="330" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">External LLM Providers</text>
+        <text x="1120" y="348" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">TLS · Single-Use Dispatch</text>
+
+        <!-- N8: Audit & Context Store (Store) -->
+        <rect x="520" y="464" width="180" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="520" y="464" width="180" height="80" rx="6" fill="#ececec" stroke="#2d3142" stroke-width="1"/>
+        <rect x="528" y="472" width="44" height="12" rx="2" fill="none" stroke="rgba(45,49,66,0.35)" stroke-width="0.8"/>
+        <text x="550" y="481" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STORE</text>
+        <text x="610" y="506" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Audit &amp; Context Store</text>
+        <text x="610" y="524" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">PII-Free Hash · 24h TTL</text>
+
+        <!-- ANNOTATION CALLOUTS (max 2, italic Instrument Serif) -->
+        <text x="48" y="596" fill="#4f5d75" font-size="14" font-style="italic" font-family="'Instrument Serif', serif" text-anchor="start">Patient-scoped SQL + pgvector isolation; raw PHI never leaves host</text>
+        <text x="850" y="596" fill="#eb6c36" font-size="14" font-style="italic" font-family="'Instrument Serif', serif" text-anchor="middle">Fail-closed single-use approval bound to payload &amp; destination</text>
+
+        <!-- LEGEND STRIP (horizontal at bottom) -->
+        <line x1="48" y1="636" x2="1232" y2="636" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+        <text x="48" y="658" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">LEGEND</text>
+
+        <!-- Legend Item 1: Focal Gate/Core -->
+        <rect x="132" y="649" width="14" height="10" rx="2" fill="rgba(235,108,54,0.08)" stroke="#eb6c36" stroke-width="1.2"/>
+        <text x="154" y="657" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace">FOCAL PRIVACY / ORCHESTRATION</text>
+
+        <!-- Legend Item 2: Local Service / Store -->
+        <rect x="364" y="649" width="14" height="10" rx="2" fill="#ececec" stroke="#4f5d75" stroke-width="1"/>
+        <text x="386" y="657" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace">LOCAL SERVICE / STORE</text>
+
+        <!-- Legend Item 3: External Boundary -->
+        <rect x="556" y="649" width="14" height="10" rx="2" fill="#ffffff" stroke="#2e5aa8" stroke-width="1" stroke-dasharray="3,2"/>
+        <text x="578" y="657" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace">EXTERNAL PROVIDER</text>
+
+        <!-- Legend Item 4: Solid Primary Flow -->
+        <line x1="720" y1="654" x2="744" y2="654" stroke="#eb6c36" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <text x="754" y="657" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace">GATED EVIDENCE FLOW</text>
+
+        <!-- Legend Item 5: Link-Blue HTTP -->
+        <line x1="908" y1="654" x2="932" y2="654" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="942" y="657" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace">API / DISPATCH</text>
+
+        <!-- Legend Item 6: Dashed Optional/Audit -->
+        <line x1="1064" y1="654" x2="1088" y2="654" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="1098" y="657" fill="#2d3142" font-size="8" font-family="'Geist Mono', monospace">OPTIONAL / AUDIT / RETURN</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

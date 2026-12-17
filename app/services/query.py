@@ -4,6 +4,7 @@ import re
 
 from app.core.exceptions import AppError
 from app.orchestration.service import OrchestrationService
+from app.privacy.policy import classify_question
 from app.repositories.conversations import ConversationRepository
 from app.schemas.evidence import EvidencePackage
 from app.schemas.orchestration import OrchestrationResult, OrchestrationStatus
@@ -29,7 +30,10 @@ class QueryService:
         retrieved = await self.retrieval.retrieve(
             patient_id=patient_id, query=body.question, **body.filters.model_dump()
         )
-        return self.compiler.compile(retrieval=retrieved, as_of=body.filters.as_of)
+        evidence = self.compiler.compile(retrieval=retrieved, as_of=body.filters.as_of)
+        return evidence.model_copy(
+            update={"requested_labs": sorted(classify_question(body.question).requested_labs)}
+        )
 
     async def query(
         self, patient_id: str, body: QueryRequest, request_id: str, user_id: str = ""

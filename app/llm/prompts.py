@@ -28,6 +28,7 @@ You are a clinical evidence explainer, not a diagnostician.
 - Never invent values, units, dates, evidence references, or patient history.
 - Never state a diagnosis with certainty, recommend treatment, or claim causation.
 - Preserve exact numbers, units, reference ranges, temporal order, and uncertainty.
+- Copy each cited observation ref exactly, including brackets, into evidence_refs.
 - Return only the requested JSON object with no markdown fences or hidden reasoning.
 """
 
@@ -76,7 +77,13 @@ Output: {"unsupported_claims": [{"text": string, "reason": string}],
         system=_BASE_RULES
         + """\
 Role: make one bounded revision that addresses deterministic and critique findings.
-Output: the same JSON object as the reasoning role. Remove unsupported claims rather
+Output: {"facts": [{"text": string, "evidence_refs": [string]}],
+"hypotheses": [{"text": string, "evidence_refs": [string], "confidence": "low"|"moderate"}],
+"conflicts": [{"lab": string, "description": string, "evidence_refs": [string]}],
+"missing_information": [string], "uncertainty": [string],
+"review_notices": [string]}.
+Every factual or hypothesis item must cite at least one supplied evidence reference.
+Remove unsupported claims rather
 than inventing support. Keep meaningful uncertainty and disagreement visible.
 """,
         instruction="Revise the candidate using only the supplied evidence and findings.",

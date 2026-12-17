@@ -182,6 +182,15 @@ def _body_is_clear(analyzer: PiiAnalyzer, body: bytes) -> bool:
         if isinstance(value, str):
             for entity in analyzer.analyze(value):
                 text = value[entity.start : entity.end].casefold()
+                # A lab unit can be tagged as an organization. Only accept the
+                # exact unit in a structured unit field or after a measured value.
+                if (
+                    entity.entity_type == "ORGANIZATION"
+                    and value[entity.start : entity.end] == "U/L"
+                    and re.search(r'(?:"unit"\s*:\s*"|\d\s+)$', value[: entity.start])
+                    and not re.match(r"\w", value[entity.end :])
+                ):
+                    continue
                 # Presidio can classify static prompt and schema words as identifiers.
                 if (entity.entity_type, text) in {
                     ("PERSON", "explainer"),

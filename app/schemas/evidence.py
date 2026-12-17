@@ -118,6 +118,7 @@ class EvidencePackage(BaseModel):
 
     package_version: Literal["evidence_v1"] = "evidence_v1"
     query: str = Field(min_length=1)
+    requested_labs: list[str] = Field(default_factory=list)
     patient_id: str = Field(min_length=1, max_length=128)
     as_of: datetime | None = None
     retrieval_status: RetrievalStatus

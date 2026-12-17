@@ -11,8 +11,10 @@
     "test": "node --test tests/dashboard.test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
     "echarts": "^5.6.0",
     "echarts-for-react": "^3.0.2",
+    "lucide-react": "^1.93.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

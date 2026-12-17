@@ -9,15 +9,31 @@ type DocumentSummary = {
 };
 type RequestApi = (path: string, options?: RequestInit) => Promise<any>;
 export function Documents({ request }: { request: RequestApi }) {
+  const [external, setExternal] = useState<boolean | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    request('/providers', { signal: controller.signal })
+      .then((info) => setExternal(Boolean(info.external_llm_enabled && !info.local_only)))
+      .catch(() => setExternal(null));
+    return () => controller.abort();
+  }, [request]);
   const [documentPatient, setDocumentPatient] = useState('');
   const [denied, setDenied] = useState(false);
   const deny = useCallback(() => setDenied(true), []);
   return (
     <main className="documents">
-      <h1>Document evidence workspace</h1>
+      <h1>Patient documents</h1>
       <p>
-        Independent from synthetic replay. Enter an explicitly authorized document patient ID;
-        replay identity is never copied into this field.
+        Enter an authorized document patient ID. In the local demo, use <strong>demo-a</strong> for
+        the sample PDFs. S01 through S06 are replay IDs.
+      </p>
+      <p>
+        {external === true
+          ? 'External AI is enabled. Ask verified question can send a screened question and selected evidence to model providers. Use synthetic data only.'
+          : external === false
+            ? 'Local mode. External AI is off.'
+            : 'External AI status unknown. Verified questions may use external providers.'}{' '}
+        Retrieve evidence stays local.
       </p>
       <input
         placeholder="Authorized document patient ID"
@@ -30,7 +46,18 @@ export function Documents({ request }: { request: RequestApi }) {
       />
       {denied ? (
         <p className="error" role="alert">
-          Access denied. This account has no grant for that patient.
+          Access denied. This account cannot open documents for that ID.{' '}
+          {documentPatient.trim() !== 'demo-a' && (
+            <button
+              type="button"
+              onClick={() => {
+                setDocumentPatient('demo-a');
+                setDenied(false);
+              }}
+            >
+              Use demo-a
+            </button>
+          )}
         </p>
       ) : (
         <Workspace
@@ -75,6 +102,8 @@ function Workspace({
     [evidence, setEvidence] = useState<any>(null),
     [answer, setAnswer] = useState<any>(null),
     [docBusy, setDocBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState('');
   const hasPendingDocuments = documents.some(
     (doc) => doc.status === 'uploaded' || doc.status === 'processing',
   );
@@ -95,11 +124,11 @@ function Workspace({
           !page.items.some(
             (doc: DocumentSummary) => doc.status === 'uploaded' || doc.status === 'processing',
           ) ||
-          attempts >= 15
+          attempts >= 90
         )
           window.clearInterval(timer);
       } catch (cause) {
-        setError(String(cause));
+        setError(cause instanceof Error ? cause.message : String(cause));
         window.clearInterval(timer);
       }
     }, 2000);
@@ -141,13 +170,63 @@ function Workspace({
     setDocBusy(true);
     setError('');
     try {
-      const page = await api(
-        `/patients/${encodeURIComponent(documentPatient.trim())}/documents?page=1&page_size=100`,
-      );
-      setDocuments(page.items);
+      try {
+        const page = await api(
+          `/patients/${encodeURIComponent(documentPatient.trim())}/documents?page=1&page_size=100`,
+        );
+        setDocuments(page.items);
+      } catch {
+        // A document-list refresh is only needed for friendly source names;
+        // it must not prevent the question request from running.
+      }
+      setLoaded(true);
     } catch (cause) {
-      setError(String(cause));
+      setError(cause instanceof Error ? cause.message : String(cause));
       setDocuments([]);
+      setLoaded(false);
+    } finally {
+      setDocBusy(false);
+    }
+  }
+  async function upload(files: File[]) {
+    if (!documentPatient || docBusy || files.length === 0) return;
+    setDocBusy(true);
+    setError('');
+    setUploadStatus('');
+    const failures: string[] = [];
+    let count = 0;
+    try {
+      for (const file of files) {
+        if (controller.signal.aborted) return;
+        setUploadStatus(
+          'Uploading ' +
+            file.name +
+            ' (' +
+            (count + failures.length + 1) +
+            ' of ' +
+            files.length +
+            ')',
+        );
+        const form = new FormData();
+        form.append('file', file);
+        try {
+          await api('/patients/' + encodeURIComponent(documentPatient) + '/documents', {
+            method: 'POST',
+            body: form,
+          });
+          count++;
+        } catch (err) {
+          if (controller.signal.aborted) return;
+          failures.push(file.name + ' - ' + (err instanceof Error ? err.message : String(err)));
+        }
+      }
+      if (count) await loadDocuments();
+      setUploadStatus(
+        count
+          ? count + ' of ' + files.length + ' uploaded. Check the status of each report below.'
+          : '',
+      );
+      if (failures.length) setError(failures.join(' '));
     } finally {
       setDocBusy(false);
     }
@@ -157,21 +236,11 @@ function Workspace({
       setError('Enter an authorized document patient ID first.');
       return;
     }
+    setUploadStatus('');
     setDocBusy(true);
     setError('');
     try {
-      if (action === 'upload') {
-        const input = document.getElementById('document-file') as HTMLInputElement;
-        const file = input.files?.[0];
-        if (!file) throw new Error('Choose a document to upload.');
-        const form = new FormData();
-        form.append('file', file);
-        await api(`/patients/${encodeURIComponent(documentPatient.trim())}/documents`, {
-          method: 'POST',
-          body: form,
-        });
-        input.value = '';
-      } else if (action === 'delete' && documentId) {
+      if (action === 'delete' && documentId) {
         if (!window.confirm('Delete this document and its indexed content?')) return;
         await api(
           `/patients/${encodeURIComponent(documentPatient.trim())}/documents/${documentId}`,
@@ -184,7 +253,7 @@ function Workspace({
         );
       await loadDocuments();
     } catch (cause) {
-      setError(String(cause));
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setDocBusy(false);
     }
@@ -199,11 +268,13 @@ function Workspace({
     setEvidence(null);
     setAnswer(null);
     try {
-      if (mode === 'retrieve') {
+      try {
         const page = await api(
           `/patients/${encodeURIComponent(documentPatient.trim())}/documents?page=1&page_size=100`,
         );
         setDocuments(page.items);
+      } catch {
+        // Keep answering available if this optional source-name refresh fails.
       }
       const result = await api(`/patients/${encodeURIComponent(documentPatient.trim())}/${mode}`, {
         method: 'POST',
@@ -219,26 +290,50 @@ function Workspace({
         setAnswer(result);
       }
     } catch (cause) {
-      setError(String(cause));
+      setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setDocBusy(false);
     }
   }
   return (
     <>
-      <button disabled={docBusy} onClick={() => void loadDocuments()}>
+      <button
+        disabled={docBusy || !documentPatient}
+        onClick={() => {
+          setUploadStatus('');
+          void loadDocuments();
+        }}
+      >
         Load documents
       </button>
-      <label className="upload">
+      <p>
+        {!documentPatient
+          ? 'Enter the ID above, then select Load documents to see existing reports.'
+          : 'Choose files or drop them below to upload immediately. Use Load documents to check earlier uploads.'}
+      </p>
+      <label
+        className="upload"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void upload(Array.from(e.dataTransfer.files));
+        }}
+      >
         Upload PDF, PNG, JPEG, TXT or DOCX
         <input
           disabled={docBusy || !documentPatient}
           id="document-file"
           type="file"
           accept=".pdf,.png,.jpg,.jpeg,.txt,.docx"
-          onChange={() => void documentAction('upload')}
+          multiple
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = '';
+            void upload(files);
+          }}
         />
       </label>
+      {uploadStatus && <p role="status">{uploadStatus}</p>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -249,8 +344,9 @@ function Workspace({
         {docBusy && <p role="status">Working with the authorized document workspace…</p>}
         {documents.length === 0 ? (
           <p>
-            No documents loaded. Load the authorized patient’s document list to see processing
-            states.
+            {loaded
+              ? 'No documents yet. Upload your first report above.'
+              : 'Select the file itself in the file picker. For sample reports, open tests/fixtures/rag in the project folder.'}
           </p>
         ) : (
           documents.map((doc) => (
@@ -285,7 +381,7 @@ function Workspace({
         )}
       </section>
       <section>
-        <h2>Evidence retrieval and verified question answering</h2>
+        <h2>Ask about these documents</h2>
         <button disabled={docBusy} onClick={newConversation}>
           New conversation
         </button>
@@ -336,103 +432,77 @@ function EvidenceResult({
   mode: 'retrieval' | 'answer';
   documents: DocumentSummary[];
 }) {
+  const result = mode === 'answer' ? (value.result ?? {}) : null;
+  const packageData = mode === 'retrieval' ? value : (value.evidence ?? {});
+  const documentNames = new Map(documents.map((document) => [document.id, document.source_name]));
+  const requestedLabs: string[] = packageData.requested_labs ?? [];
+  const requested = new Set(requestedLabs.map((lab: string) => lab.toLowerCase()));
+  const observations: any[] = [...(packageData.observations ?? [])].sort((a, b) => {
+    const aRank = requested.has((a.canonical_name ?? '').toLowerCase()) ? 0 : 1;
+    const bRank = requested.has((b.canonical_name ?? '').toLowerCase()) ? 0 : 1;
+    return aRank - bRank || (a.canonical_name ?? '').localeCompare(b.canonical_name ?? '');
+  });
+  const sourceName = (id: string) => documentNames.get(id) ?? 'Source document';
+  const statusLabel: Record<string, string> = {
+    verified: 'Verified answer',
+    verification_failed: 'Could not verify this answer',
+    external_unavailable: 'Reasoning service unavailable',
+    insufficient_evidence: 'Not enough evidence',
+    privacy_blocked: 'Request blocked by privacy checks',
+    safety_escalation: 'Needs urgent clinical review',
+  };
   if (mode === 'retrieval') {
-    const documentNames = new Map(documents.map((document) => [document.id, document.source_name]));
     return (
       <section className="result">
-        <h3>Evidence retrieval: {value.retrieval_status ?? 'unavailable'}</h3>
-        <p>Query: {value.query}</p>
+        <h3>Evidence for your question</h3>
+        <p>Question: {value.query}</p>
         {value.retrieval_status === 'no_evidence' && (
-          <p className="notice">
-            No matching evidence was retrieved. {value.missing_information?.join(' ')}
-          </p>
+          <p className="notice">No matching evidence was found. {value.missing_information?.join(' ')}</p>
         )}
-        {(value.sources ?? []).map((source: any) => (
-          <article key={`${source.document_id}:${source.page_number}`}>
-            <b>
-              {documentNames.get(source.document_id) ?? `Document ${source.document_id}`} · Page{' '}
-              {source.page_number}
-            </b>
-            <p>
-              Source included in retrieval ({source.method}; {source.quality} source quality).
-            </p>
-            <small>
-              Document ID {source.document_id} · {source.method} · relevance{' '}
-              {(source.score * 100).toFixed(1)}%
-            </small>
-          </article>
-        ))}
-        {(value.observations ?? []).map((observation: any) => (
-          <article key={observation.evidence_id}>
-            <b>Evidence excerpt · {observation.status}</b>
-            <p>
-              {observation.raw_name}: {observation.value_lexeme ?? 'value not extracted'}
-              {observation.unit_lexeme ? ` ${observation.unit_lexeme}` : ''}
-            </p>
-            <small>
-              {documentNames.get(observation.source.document_id) ??
-                `Document ${observation.source.document_id}`}{' '}
-              · Page {observation.source.page_number} · {observation.source.method} ·{' '}
-              {observation.source.quality}
-            </small>
-          </article>
-        ))}
-        {(value.findings ?? []).map((finding: any) => (
-          <article key={finding.canonical_name}>
-            <b>
-              {finding.canonical_name} · {finding.status}
-            </b>
-            <p>Supporting evidence references: {finding.evidence_ids.join(', ')}</p>
-          </article>
-        ))}
+        {requestedLabs.length > 0 && <p>Prioritized findings: {requestedLabs.join(', ')}</p>}
+        {observations.length > 0 ? (
+          <table>
+            <thead><tr><th>Finding</th><th>Result</th><th>Reference range</th><th>Source</th></tr></thead>
+            <tbody>{observations.map((observation) => (
+              <tr key={observation.evidence_id}>
+                <th scope="row">{observation.canonical_name ?? observation.raw_name}</th>
+                <td>{observation.value_lexeme ?? 'Not extracted'}{observation.unit_lexeme ? ` ${observation.unit_lexeme}` : ''}</td>
+                <td>{observation.reference_range_lexeme ?? 'Not listed'}</td>
+                <td>{sourceName(observation.source?.document_id)} · page {observation.source?.page_number ?? '—'}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        ) : <p>No structured lab values were found in the retrieved pages.</p>}
         {(value.conflicts ?? []).map((conflict: any) => (
-          <article key={conflict.canonical_name}>
-            <b>Conflicting evidence · {conflict.canonical_name}</b>
-            <p>
-              Values: {conflict.value_lexemes.join(', ')} · Units:{' '}
-              {conflict.unit_lexemes.join(', ')}
-            </p>
-          </article>
+          <p className="notice" key={conflict.canonical_name}>Conflicting results for {conflict.canonical_name}: {conflict.value_lexemes.join(', ')} {conflict.unit_lexemes.join(', ')}</p>
         ))}
-        {(value.missing_information ?? []).map((missing: string) => (
-          <p key={missing}>Missing information: {missing}</p>
-        ))}
-        {(value.sources ?? []).length > 0 && (value.observations ?? []).length === 0 && (
-          <p>
-            Source documents were retrieved, but this response contains no parsed observation
-            excerpts. Inspect the source document directly; no text has been synthesized.
-          </p>
-        )}
-        {(value.sources ?? []).length === 0 && value.retrieval_status !== 'no_evidence' && (
-          <p>No source provenance was included in the retrieval response.</p>
-        )}
+        <details><summary>Technical details</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>
       </section>
     );
   }
-  const result = value.result ?? {};
   return (
     <section className="result">
-      <h3>Answer outcome: {result.status ?? 'unavailable'}</h3>
+      <h3>{statusLabel[result.status] ?? 'Answer status unavailable'}</h3>
+      {result.status === 'verification_failed' && (
+        <p className="notice" role="status">The available evidence could not be verified to the required standard, so no answer is shown. Review the source values below or try a narrower question.</p>
+      )}
       {result.status === 'external_unavailable' && (
         <p className="notice" role="status">
-          AI reasoning is unavailable in this local-only configuration. No generated answer was
-          produced. Use “Retrieve evidence” to inspect source material, or review the returned
-          abstention details.
+          The reasoning service is unavailable. No generated answer was produced. Use “Retrieve
+          evidence” to inspect source material, or review the returned abstention details.
         </p>
       )}
-      {value.verification_summary && <p>Verification: {value.verification_summary}</p>}
+      {value.verification_summary && <p>Verification: {value.verification_summary.replaceAll('_', ' ')}</p>}
       {result.clinician_review_required && <b>Clinician review required</b>}
-      {result.abstain_reason && (
-        <p className="notice">No verified answer: {result.abstain_reason}.</p>
+      {result.abstain_reason && result.status !== 'verification_failed' && (
+        <p className="notice">No verified answer: {String(result.abstain_reason).replaceAll('_', ' ')}.</p>
       )}
       {(result.verified_facts ?? []).map((claim: any, index: number) => (
         <article key={`fact-${index}`}>
           <b>Verified fact · {claim.confidence ?? 'confidence not supplied'}</b>
           <p>{claim.text}</p>
           <small>
-            {(claim.citations ?? [])
-              .map((cite: any) => `Document ${cite.document_id}, page ${cite.page_number}`)
-              .join(' · ')}
+            {(claim.citations ?? []).map((cite: any) => `${sourceName(cite.document_id)}, page ${cite.page_number}`).join(' · ')}
           </small>
         </article>
       ))}
@@ -452,14 +522,22 @@ function EvidenceResult({
         ...(result.missing_information ?? []),
         ...(result.uncertainty ?? []),
         ...(result.unresolved_disagreements ?? []),
-        ...(result.review_notices ?? []),
       ].map((notice: string, index: number) => (
         <p key={index}>{notice}</p>
       ))}
-      <details>
-        <summary>Full evidence and verification record</summary>
-        <pre>{JSON.stringify(value.evidence, null, 2)}</pre>
-      </details>
+      {observations.length > 0 && <>
+        <h4>Relevant lab results</h4>
+        {requestedLabs.length > 0 && <p>Findings related to your question appear first.</p>}
+        <table><thead><tr><th>Finding</th><th>Result</th><th>Reference range</th><th>Source</th></tr></thead>
+          <tbody>{observations.map((observation) => <tr key={observation.evidence_id}>
+            <th scope="row">{observation.canonical_name ?? observation.raw_name}</th>
+            <td>{observation.value_lexeme ?? 'Not extracted'}{observation.unit_lexeme ? ` ${observation.unit_lexeme}` : ''}</td>
+            <td>{observation.reference_range_lexeme ?? 'Not listed'}</td>
+            <td>{sourceName(observation.source?.document_id)} · page {observation.source?.page_number ?? '—'}</td>
+          </tr>)}</tbody>
+        </table>
+      </>}
+      <details><summary>Technical details</summary><pre>{JSON.stringify({result, evidence: value.evidence}, null, 2)}</pre></details>
     </section>
   );
 }

@@ -37,6 +37,9 @@ async function dashboard(t) {
   t.after(() => assert.deepEqual(errors, []));
   const click = (name) => page.getByRole('button', { name, exact: true }).click();
   let socket;
+  await page.route('**/api/v1/providers', (route) =>
+    route.fulfill({ json: { external_llm_enabled: true, local_only: false } }),
+  );
   await page.routeWebSocket('**/ws/replay', (ws) => {
     socket = ws;
     ws.onMessage(() =>
@@ -167,4 +170,35 @@ test('Reconnect after a temporary backend outage', async (t) => {
   await page.getByText(/Reconnecting/).waitFor();
   await page.locator('.status').filter({ hasText: 'Connected' }).waitFor();
   assert.equal(await page.locator('[role=alert]').count(), 0);
+});
+
+test('Empty reports and service failures have different guidance', async (t) => {
+  const { page, click } = await dashboard(t);
+  await click('Documents');
+  await page.getByLabel('Authorized document patient ID').fill('demo-a');
+  let offline = false;
+  await page.route('**/demo-a/documents?*', (route) =>
+    route.fulfill(offline ? { status: 500 } : { json: { items: [] } }),
+  );
+  await click('Load documents');
+  await page.getByText(/Upload your first report/).waitFor();
+  offline = true;
+  await click('Load documents');
+  await page.getByText(/document service is unavailable/).waitFor();
+  assert.equal(await page.getByText(/Upload your first report/).count(), 0);
+});
+
+test('A denied replay ID can be replaced with the demo document ID', async (t) => {
+  const { page, click } = await dashboard(t);
+  await click('Documents');
+  const patient = page.getByLabel('Authorized document patient ID');
+  await page.route('**/S03/documents?*', (route) => route.fulfill({ status: 403 }));
+  await page.route('**/demo-a/documents?*', (route) => route.fulfill({ json: { items: [] } }));
+  await page.getByText(/External AI is enabled/).waitFor();
+  await patient.fill('S03');
+  await click('Load documents');
+  await click('Use demo-a');
+  assert.equal(await patient.inputValue(), 'demo-a');
+  await click('Load documents');
+  await page.getByText(/Upload your first report/).waitFor();
 });

@@ -1121,6 +1121,23 @@ def _finalize_failed() -> NodeFn:
         if state.get("sanitization_blocked"):
             reasons.append("sanitization_unavailable")
         if not state.get("candidates"):
+            attempts = state.get("provider_usage", [])
+            if attempts and not any(call.status == "completed" for call in attempts):
+                blocked = all(call.status == "blocked" for call in attempts)
+                reason = "dispatch_blocked" if blocked else "provider_unavailable"
+                return {
+                    "result": OrchestrationResult(
+                        status=(
+                            OrchestrationStatus.PRIVACY_BLOCKED
+                            if blocked
+                            else OrchestrationStatus.EXTERNAL_UNAVAILABLE
+                        ),
+                        abstain_reason=reason,
+                        reason_codes=[reason],
+                        clinician_review_required=True,
+                        provider_usage=attempts,
+                    )
+                }
             reasons.append("all_candidates_malformed")
         outcome = state.get("adjudication_outcome")
         if outcome is not None and outcome.get("status") != "completed":

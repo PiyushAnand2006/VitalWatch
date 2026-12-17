@@ -1,7 +1,41 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Documents } from './Documents';
+import '@fontsource-variable/manrope/index.css';
+import {
+  ArrowRight,
+  KeyRound,
+  ShieldCheck,
+  FileText,
+  ChartNoAxesCombined,
+  LogOut,
+  Play,
+  Pause,
+  StepForward,
+  RotateCcw,
+  Clock3,
+  HeartPulse,
+  Droplets,
+  Thermometer,
+  ArrowUpFromLine,
+  ArrowDownToLine,
+  Wind,
+  TrendingUp,
+  ListOrdered,
+  FlaskConical,
+  Info,
+  ChevronDown,
+} from 'lucide-react';
+import { Brand, Trace } from './Brand';
 import './style.css';
+const vitalIcons: Record<string, typeof Wind> = {
+  HR: HeartPulse,
+  O2Sat: Droplets,
+  Temp: Thermometer,
+  SBP: ArrowUpFromLine,
+  DBP: ArrowDownToLine,
+  Resp: Wind,
+};
 
 const RiskChart = lazy(() => import('./RiskChart'));
 
@@ -54,37 +88,63 @@ function App() {
   if (token) return <Session token={token} disconnect={disconnect} />;
   return (
     <main className="login">
-      <header>
-        <b>VITALWATCH</b>
-        <span>SYNTHETIC REPLAY · RESEARCH ONLY</span>
-      </header>
+      <aside className="cover">
+        <Brand />
+        <Trace />
+        <div className="caption">
+          <h2>
+            Patient timelines
+            <br />
+            in motion
+          </h2>
+          <p>
+            Follow six synthetic patients through 24 hours of vital signs, forecasts and early
+            warnings.
+          </p>
+        </div>
+      </aside>
       <section>
-        <h1>Clinical timelines, made reviewable.</h1>
-        <p>
-          Enter a short-lived development access token from your local operator. It remains in
-          memory for this browser session.
-        </p>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (draft.trim()) {
-              setToken(draft.trim());
-              setDraft('');
-              setMessage('');
-            }
-          }}
-        >
-          <input
-            type="password"
-            autoComplete="off"
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            placeholder="Development access token"
-            aria-label="Development access token"
-          />
-          <button>Connect securely</button>
-        </form>
-        {message && <p role="alert">{message}</p>}
+        <div className="gateway">
+          <span className="tag">
+            <FlaskConical />
+            Synthetic replay &middot; Research only
+          </span>
+          <h1>Connect to VitalWatch</h1>
+          <p>Enter the access token from your local operator to open the dashboard.</p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (draft.trim()) {
+                setToken(draft.trim());
+                setDraft('');
+                setMessage('');
+              }
+            }}
+          >
+            <label htmlFor="token">Access token</label>
+            <div className="token">
+              <KeyRound />
+              <input
+                id="token"
+                required
+                type="password"
+                autoComplete="off"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="Paste your token here"
+                aria-label="Development access token"
+              />
+            </div>
+            <button className="primary" disabled={!draft.trim()}>
+              Connect securely <ArrowRight />
+            </button>
+          </form>
+          {message && <p role="alert">{message}</p>}
+          <small>
+            <ShieldCheck />
+            Your token stays in memory and clears when you disconnect or refresh.
+          </small>
+        </div>
       </section>
     </main>
   );
@@ -133,6 +193,19 @@ function Session({ token, disconnect }: { token: string; disconnect: (reason?: s
             'Access denied: this account has no grant for that document patient.',
             'NotAllowedError',
           );
+        if (path.startsWith('/patients/')) {
+          if (response.status >= 500)
+            throw new Error(
+              'The document service is unavailable. Check the backend and database connection, then retry.',
+            );
+          if (response.status === 409)
+            throw new Error('Already uploaded for this patient. Select Load documents to find it.');
+          if (response.status === 413) throw new Error('Choose a smaller, non-empty file.');
+          if (response.status === 415 || response.status === 400)
+            throw new Error(
+              'Check the file type and contents. Choose a valid PDF, PNG, JPEG, TXT or DOCX file.',
+            );
+        }
         throw new Error(
           `API request failed (${response.status}). Check service status and request details locally.`,
         );
@@ -305,45 +378,59 @@ function Session({ token, disconnect }: { token: string; disconnect: (reason?: s
   return (
     <>
       <header className="top">
-        <b>VITALWATCH</b>
+        <Brand />
         <nav>
           <button
             aria-current={view === 'Replay' ? 'page' : undefined}
             onClick={() => setView('Replay')}
           >
-            Replay
+            <ChartNoAxesCombined /> Replay
           </button>
           <button
             aria-current={view === 'Documents' ? 'page' : undefined}
             onClick={() => setView('Documents')}
           >
-            Documents
+            <FileText /> Documents
           </button>
         </nav>
-        <span className="tag">SYNTHETIC REPLAY · RESEARCH ONLY</span>
-        <span className="status" role="status" aria-live="polite">
-          ● {connection}
+        <span className="tag">
+          <FlaskConical />
+          Synthetic replay &middot; Research only
         </span>
-        <button onClick={() => disconnect()}>Disconnect</button>
+        <span
+          className="status"
+          data-online={connection === 'Connected'}
+          role="status"
+          aria-live="polite"
+        >
+          <i /> {connection}
+        </span>
+        <button onClick={() => disconnect()}>
+          <LogOut />
+          Disconnect
+        </button>
       </header>
       {view === 'Replay' ? (
         <>
           <section className="controls">
             <strong>
+              <Clock3 />
               Server hour {snapshot?.hour ?? '—'} / {snapshot?.end_hour ?? '—'}
             </strong>
-            <span>{snapshot?.status ?? 'Loading replay'}</span>
+            <span className="mode">{snapshot?.status ?? 'Loading replay'}</span>
             <button
+              className="primary"
               disabled={busy || connection !== 'Connected' || snapshot?.status === 'completed'}
               onClick={() => void control(snapshot?.status === 'running' ? 'pause' : 'start')}
             >
+              {snapshot?.status === 'running' ? <Pause /> : <Play />}
               {snapshot?.status === 'running' ? 'Pause' : 'Play'}
             </button>
             <button
               disabled={busy || connection !== 'Connected' || snapshot?.status === 'completed'}
               onClick={() => void control('step')}
             >
-              Next hour
+              <StepForward /> Next hour
             </button>
             <button
               disabled={busy || connection !== 'Connected'}
@@ -356,7 +443,7 @@ function Session({ token, disconnect }: { token: string; disconnect: (reason?: s
                 void control('reset');
               }}
             >
-              Reset
+              <RotateCcw /> Reset
             </button>
             <label>
               Speed{' '}
@@ -381,11 +468,15 @@ function Session({ token, disconnect }: { token: string; disconnect: (reason?: s
           )}
           <div className="layout">
             <aside>
-              <h2>Priority board</h2>
+              <h2>
+                <ListOrdered />
+                Priority board
+              </h2>
               {snapshot?.patients.map((row, index) => (
                 <button
                   className={`patient ${selected === row.patient_id ? 'active' : ''}`}
                   key={row.patient_id}
+                  aria-pressed={selected === row.patient_id}
                   onClick={() => {
                     setSelected(row.patient_id);
                     setInspectedHour(null);
@@ -393,7 +484,7 @@ function Session({ token, disconnect }: { token: string; disconnect: (reason?: s
                 >
                   <b>{row.patient_id}</b>
                   <span>{(row.score * 100).toFixed(1)}%</span>
-                  <small>
+                  <small className={row.alert ? 'flag' : ''}>
                     {row.alert ? 'Review flagged' : 'No flag'} · Rank {index + 1}
                   </small>
                 </button>
@@ -401,100 +492,149 @@ function Session({ token, disconnect }: { token: string; disconnect: (reason?: s
               {!snapshot && <p>Waiting for the authenticated replay snapshot…</p>}
             </aside>
             <main>
-              <div className="title">
-                <div>
-                  <small>SELECTED SYNTHETIC PATIENT</small>
-                  <h1>
-                    {selected || '—'} <em>Viewing hour {inspectedHour ?? snapshot?.hour ?? '—'}</em>
-                  </h1>
+              {!snapshot ? (
+                <div className="loading" role="status">
+                  <ChartNoAxesCombined />
+                  <h2>Waiting for replay data</h2>
+                  <p>Scores and vital signs will appear when the simulation connects.</p>
                 </div>
-                <span>
-                  {snapshot?.prediction.model} · {snapshot?.prediction.version}
-                </span>
-              </div>
-              <label>
-                Inspect released history · Hour {inspectedHour ?? snapshot?.hour ?? '—'}
-                <input
-                  type="range"
-                  min={released[0]?.hour ?? snapshot?.hour ?? 49}
-                  max={snapshot?.hour ?? 49}
-                  value={inspectedHour ?? snapshot?.hour ?? 49}
-                  disabled={!snapshot || snapshot.status === 'running' || released.length < 2}
-                  onChange={(event) =>
-                    setInspectedHour(
-                      Number(event.target.value) === snapshot?.hour
-                        ? null
-                        : Number(event.target.value),
-                    )
-                  }
-                />
-              </label>
-              {inspectedHour !== null && (
-                <button onClick={() => setInspectedHour(null)}>Return to latest</button>
-              )}
-              <Suspense fallback={<p role="status">Loading risk chart…</p>}>
-                <RiskChart
-                  hours={chartHistory.map((row) => row.hour)}
-                  scores={chartHistory.map((row) => row.score)}
-                  threshold={snapshot?.prediction.threshold}
-                />
-              </Suspense>
-              <div className="vitals">
-                {Object.entries(labels).map(([key, label]) => (
-                  <article key={key}>
-                    <small>{label}</small>
-                    <b>{viewedRow?.vitals[key] == null ? 'No reading' : viewedRow.vitals[key]}</b>
-                    <span>{snapshot?.prediction.units[key] ?? ''}</span>
-                    <aside>
-                      Forecast at H+{snapshot?.prediction.horizon_hours ?? '—'}:{' '}
-                      {viewedRow?.forecast[key] ?? 'Unavailable'}
-                    </aside>
-                  </article>
-                ))}
-              </div>
-              <div className="evidence">
-                <h2>What changed</h2>
-                <p>
-                  {viewedRow?.description ?? 'No released observation is available for this hour.'}
-                </p>
-                <b>
-                  {viewedRow?.alert ? 'Review flagged' : 'No flag'} · Fixed rule:{' '}
-                  {viewedRow?.rule_alert ? 'Flagged' : 'No flag'}
-                </b>
-                <small>
-                  Score change: {(viewedRow?.score_change ?? 0) * 100 >= 0 ? '+' : ''}
-                  {((viewedRow?.score_change ?? 0) * 100).toFixed(1)} percentage points · Model
-                  target: first positive dataset flag within the next{' '}
-                  {snapshot?.prediction.horizon_hours ?? '—'} hours.
-                </small>
-              </div>
-              <details>
-                <summary>Accessible released values</summary>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Hour</th>
-                      <th>Score</th>
-                      <th>Flag</th>
-                      {Object.entries(labels).map(([key, label]) => (
-                        <th key={key}>{label}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {chartHistory.map((row) => (
-                      <tr key={row.hour}>
-                        <td>H{row.hour}</td>
-                        <td>{(row.score * 100).toFixed(2)}%</td>
-                        <td>{row.alert ? 'Review flagged' : 'No flag'}</td>
-                        {Object.keys(labels).map((key) => (
-                          <td key={key}>{row.vitals[key] ?? 'No reading'}</td>
+              ) : (
+                <>
+                  <div className="title">
+                    <div>
+                      <h1>Patient {selected || '\u2014'}</h1>
+                      <span>Viewing hour {inspectedHour ?? snapshot?.hour ?? '\u2014'}</span>
+                    </div>
+                    <div className="score">
+                      <span>Early-warning score</span>
+                      <strong>
+                        {viewedRow ? (viewedRow.score * 100).toFixed(1) + '%' : '\u2014'}
+                      </strong>
+                    </div>
+                  </div>
+                  <label>
+                    {snapshot.status === 'running'
+                      ? 'Pause to inspect earlier hours'
+                      : released.length < 2
+                        ? 'Advance one hour to compare readings'
+                        : 'Inspect released history'}
+                    <input
+                      type="range"
+                      aria-valuetext={'Hour ' + (inspectedHour ?? snapshot?.hour)}
+                      min={released[0]?.hour ?? snapshot?.hour ?? 49}
+                      max={snapshot?.hour ?? 49}
+                      value={inspectedHour ?? snapshot?.hour ?? 49}
+                      disabled={!snapshot || snapshot.status === 'running' || released.length < 2}
+                      onChange={(event) =>
+                        setInspectedHour(
+                          Number(event.target.value) === snapshot?.hour
+                            ? null
+                            : Number(event.target.value),
+                        )
+                      }
+                    />
+                  </label>
+                  {inspectedHour !== null && (
+                    <button onClick={() => setInspectedHour(null)}>Return to latest</button>
+                  )}
+                  <div key={selected} className="readings">
+                    <Suspense fallback={<p role="status">Loading risk chart…</p>}>
+                      <RiskChart
+                        hours={chartHistory.map((row) => row.hour)}
+                        scores={chartHistory.map((row) => row.score)}
+                        threshold={snapshot?.prediction.threshold}
+                      />
+                    </Suspense>
+                    <h2>Vital signs</h2>
+                    <div className="vitals">
+                      {Object.entries(labels).map(([key, label]) => {
+                        const Icon = vitalIcons[key];
+                        return (
+                          <article key={key}>
+                            <small>
+                              <Icon />
+                              {label}
+                            </small>
+                            <b>
+                              {viewedRow?.vitals[key] == null
+                                ? 'No reading'
+                                : viewedRow.vitals[key]}
+                            </b>
+                            {viewedRow?.vitals[key] != null && (
+                              <span>{snapshot?.prediction.units[key]}</span>
+                            )}
+                            <aside>
+                              <TrendingUp />
+                              Forecast H
+                              {viewedRow && snapshot
+                                ? viewedRow.hour + snapshot.prediction.horizon_hours
+                                : '?'}
+                              :{' '}
+                              {viewedRow?.forecast[key] == null
+                                ? 'Unavailable'
+                                : [viewedRow.forecast[key], snapshot?.prediction.units[key]].join(
+                                    ' ',
+                                  )}
+                            </aside>
+                          </article>
+                        );
+                      })}
+                    </div>
+                    <div className="evidence">
+                      <h2>
+                        <Info />
+                        What changed
+                      </h2>
+                      <p>
+                        {viewedRow?.description ??
+                          'No released observation is available for this hour.'}
+                      </p>
+                      <b>
+                        {viewedRow?.alert ? 'Review flagged' : 'No flag'} · Fixed rule:{' '}
+                        {viewedRow?.rule_alert ? 'Flagged' : 'No flag'}
+                      </b>
+                      <small>
+                        Score change: {(viewedRow?.score_change ?? 0) * 100 >= 0 ? '+' : ''}
+                        {((viewedRow?.score_change ?? 0) * 100).toFixed(1)} percentage points ·
+                        Model target: first positive dataset flag within the next{' '}
+                        {snapshot?.prediction.horizon_hours ?? '—'} hours.
+                      </small>
+                    </div>
+                    <small className="model">
+                      {snapshot?.prediction.model} {snapshot?.prediction.version}
+                    </small>
+                  </div>
+                  <details>
+                    <summary>
+                      Released values <ChevronDown />
+                    </summary>
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Hour</th>
+                          <th>Score</th>
+                          <th>Flag</th>
+                          {Object.entries(labels).map(([key, label]) => (
+                            <th key={key}>{label}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chartHistory.map((row) => (
+                          <tr key={row.hour}>
+                            <td>H{row.hour}</td>
+                            <td>{(row.score * 100).toFixed(2)}%</td>
+                            <td>{row.alert ? 'Review flagged' : 'No flag'}</td>
+                            {Object.keys(labels).map((key) => (
+                              <td key={key}>{row.vitals[key] ?? 'No reading'}</td>
+                            ))}
+                          </tr>
                         ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </details>
+                      </tbody>
+                    </table>
+                  </details>
+                </>
+              )}
             </main>
           </div>
         </>
