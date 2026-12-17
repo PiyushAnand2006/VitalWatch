@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import json
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict
@@ -36,7 +37,7 @@ async def demo_token(request: Request) -> DemoToken:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
     header = _encode_segment({"alg": "HS256", "typ": "JWT"})
-    payload = _encode_segment({"sub": "local-demo"})
+    payload = _encode_segment({"sub": "local-demo", "jti": str(uuid4())})
     message = f"{header}.{payload}"
     secret = settings.app_secret_key.get_secret_value().encode("utf-8")
     signature = base64.urlsafe_b64encode(

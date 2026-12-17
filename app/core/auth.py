@@ -21,6 +21,7 @@ class AuthenticatedUser(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     user_id: str = Field(min_length=1, max_length=128)
+    session_id: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 def _b64decode(value: str) -> bytes:
@@ -43,15 +44,18 @@ def decode_access_token(
         if header != {"alg": "HS256", "typ": "JWT"} or not isinstance(payload, dict):
             raise ValueError("header")
         subject, expires_at = payload.get("sub"), payload.get("exp")
+        session_id = payload.get("jti")
         if not isinstance(subject, str) or (type(expires_at) is not int and not allow_non_expiring):
             raise ValueError("claims")
+        if session_id is not None and not isinstance(session_id, str):
+            raise ValueError("session")
         if (
             type(expires_at) is int
             and expires_at <= int(datetime.now(UTC).timestamp())
             and not allow_non_expiring
         ):
             raise ValueError("expired")
-        return AuthenticatedUser(user_id=subject)
+        return AuthenticatedUser(user_id=subject, session_id=session_id)
     except (UnicodeDecodeError, ValueError, json.JSONDecodeError, ValidationError):
         raise AppError(401, "invalid_token", "Authentication credentials are invalid.") from None
 

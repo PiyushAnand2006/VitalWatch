@@ -1,4 +1,4 @@
-"""Score deterministic synthetic stays with the local v1 artifacts."""
+"""Score seeded synthetic stays with the local v1 artifacts."""
 
 import json
 from pathlib import Path
@@ -17,9 +17,9 @@ WARMUP = 48
 HOURS = 24
 
 
-def synthetic_stays():
-    """Six hourly trajectories. No outcome labels or clinical records enter replay."""
-    rng = np.random.default_rng(42)
+def synthetic_stays(seed: int = 42):
+    """Build varied synthetic trajectories; an explicit seed keeps runs reproducible."""
+    rng = np.random.default_rng(seed)
     hour = np.arange(1, WARMUP + HOURS + 1)
     t = hour - WARMUP
     patterns = {
@@ -30,16 +30,22 @@ def synthetic_stays():
         "S05": np.clip(t / 20, 0, 1),
         "S06": (1 + np.sin(t / 2)) / 2,
     }
+    patient_ids = list(patterns)
+    scenario_ids = patient_ids.copy()
+    rng.shuffle(scenario_ids)
     start = np.array([80, 98, 36.8, 122, 76, 17])
     change = np.array([32, -7, 1.9, -30, -18, 12])
+    missing_patient = str(rng.choice(patient_ids))
     stays = []
-    for patient_id, pattern in patterns.items():
+    for patient_id, scenario_id in zip(patient_ids, scenario_ids, strict=True):
+        pattern = patterns[scenario_id]
         noise = rng.normal(size=(len(t), 6)) * [2, 0.4, 0.1, 2, 1, 1]
-        values = start + pattern[:, None] * change + noise
+        severity = rng.uniform(0.75, 1.35)
+        values = start + pattern[:, None] * change * severity + noise
         values[:, 1] = values[:, 1].clip(0, 100)
         stay = pd.DataFrame(values, columns=VITALS).round(1)
         stay.loc[(t < 1) & (hour % 4 != 1), "Temp"] = np.nan
-        if patient_id == "S05":
+        if patient_id == missing_patient:
             stay.loc[(t >= 3) & (t <= 7), ["Temp", "SBP", "DBP"]] = np.nan
             stay.loc[t == 5, "O2Sat"] = np.nan
         stays.append(stay.assign(patient_id=patient_id, ICULOS=hour))
@@ -132,5 +138,5 @@ def score_stays(rows, directory: Path):
     }
 
 
-def build_replay(directory: Path):
-    return score_stays(synthetic_stays(), directory)
+def build_replay(directory: Path, seed: int = 42):
+    return score_stays(synthetic_stays(seed), directory)

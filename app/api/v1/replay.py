@@ -21,7 +21,7 @@ async def current_replay(
     request: Request, user: Annotated[AuthenticatedUser, Depends(get_current_user)]
 ) -> Replay:
     service: ReplayService = request.app.state.replay
-    return await service.session(user.user_id)
+    return await service.session(user.session_id or user.user_id)
 
 
 Session = Annotated[Replay, Depends(current_replay)]
@@ -90,7 +90,7 @@ async def replay_stream(socket: WebSocket) -> None:
         allow_non_expiring = socket.app.state.settings.app_env is AppEnvironment.DEVELOPMENT
         user = decode_access_token(token, secret, allow_non_expiring=allow_non_expiring)
         service = cast(ReplayService, socket.app.state.replay)
-        session = await service.session(user.user_id)
+        session = await service.session(user.session_id or user.user_id)
         stream = asyncio.create_task(_stream(socket, session, token, secret, allow_non_expiring))
         incoming = asyncio.create_task(socket.receive())
         try:

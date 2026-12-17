@@ -140,8 +140,14 @@ def test_local_models_are_causal(client):
     client.headers["Authorization"] = "Bearer " + token()
     state = client.get(BASE + "/patients").json()
     assert len(state["patients"]) == 6 and state["end_hour"] == WARMUP + HOURS
-    data = client.app.state.replay.data
-    rows = synthetic_stays()
+    session = client.app.state.replay.sessions["one"]
+    data = ReplayData.model_validate(
+        {
+            **session.info.model_dump(),
+            "frames": session.frames,
+        }
+    )
+    rows = synthetic_stays(seed=session.seed)
     for n in (1, 5, 12):
         prefix = rows[rows.ICULOS <= WARMUP + n].reset_index(drop=True)
         partial = ReplayData.model_validate(score_stays(prefix, client.app.state.replay.directory))
@@ -151,7 +157,7 @@ def test_local_models_are_causal(client):
                 assert left.score == pytest.approx(right.score, abs=1e-6)
                 assert left.forecast == pytest.approx(right.forecast, abs=0.011)
                 assert left.alert == right.alert
-    missing = next(p for p in data.frames[4] if p.patient_id == "S05")
+    missing = next(p for p in data.frames[4] if p.vitals["Temp"] is None)
     assert missing.vitals["Temp"] is None and "No reading" in missing.description
     previous = {}
     for frame in data.frames:

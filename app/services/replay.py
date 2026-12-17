@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import secrets
 from pathlib import Path
 from time import monotonic
 from typing import Literal
@@ -14,18 +15,19 @@ logger = logging.getLogger(__name__)
 Command = Literal["start", "pause", "step", "reset", "speed"]
 
 
-def _load(directory: Path) -> ReplayData:
+def _load(directory: Path, seed: int = 42) -> ReplayData:
     if not (directory / "settings.json").is_file():
         raise FileNotFoundError
     from ml.replay import build_replay
 
-    return ReplayData.model_validate(build_replay(directory))
+    return ReplayData.model_validate(build_replay(directory, seed=seed))
 
 
 class Replay:
-    def __init__(self, data: ReplayData) -> None:
+    def __init__(self, data: ReplayData, seed: int = 42) -> None:
         self.info = ModelInfo.model_validate(data.model_dump(exclude={"frames"}))
         self.frames = data.frames
+        self.seed = seed
         self.session_id = uuid4()
         self.position = 0
         self.sequence = 0
@@ -111,11 +113,18 @@ class ReplayService:
         self.sessions: dict[str, Replay] = {}
 
     async def session(self, user_id: str) -> Replay:
-        if self.data is None:
+        now = monotonic()
+        for key in list(self.sessions):
+            if now - self.sessions[key].last_used > 3600:
+                del self.sessions[key]
+        if user_id not in self.sessions:
             async with self.lock:
-                if self.data is None:
+                if user_id not in self.sessions:
+                    seed = secrets.randbits(32)
                     try:
-                        self.data = await asyncio.to_thread(_load, self.directory)
+                        data = self.data or await asyncio.to_thread(
+                            _load, self.directory, seed
+                        )
                     except Exception as exc:
                         logger.error("Replay initialization failed: %s", type(exc).__name__)
                         raise AppError(
@@ -123,11 +132,5 @@ class ReplayService:
                             "replay_unavailable",
                             "Check the replay dependencies and trusted model bundle.",
                         ) from None
-        # shortcut: one in-memory clock per user, use shared storage before adding workers.
-        now = monotonic()
-        for key in list(self.sessions):
-            if now - self.sessions[key].last_used > 3600:
-                del self.sessions[key]
-        if user_id not in self.sessions:
-            self.sessions[user_id] = Replay(self.data)
+                    self.sessions[user_id] = Replay(data, seed)
         return self.sessions[user_id]
